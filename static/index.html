@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sinan · 論文司南</title><link rel="stylesheet" href="/static/style.css"><script src="/static/display.js"></script><script src="/static/vendor/marked.umd.js" defer></script>
+<script src="/static/vendor/purify.min.js" defer></script><script src="/static/i18n.js" defer></script><script src="/static/app.js" defer></script>
+<script src="/static/reading.js" defer></script></head><body>
+<header><div class="brand"><span class="symbol">◈</span> Sinan <span class="brand-zh">論文司南</span></div><span class="local" data-i18n="workspace">個人研究工作區</span><button id="notices" aria-haspopup="dialog">任務通知</button><button id="displayButton" type="button" aria-haspopup="dialog" aria-controls="displayDialog" data-i18n-aria="displayTitle">Aa</button><button id="lang" type="button">EN</button><button id="connect">Continue with ChatGPT</button></header>
+<main><aside class="rail"><div class="rail-content"><h2 data-i18n="topics">研究主題</h2><nav id="topics"></nav><button id="import" class="primary" data-i18n="importPaper">＋ 匯入論文</button><div class="rule"></div><h2 data-i18n="paperList">論文清單</h2><div id="papers"></div></div>
+<div class="rail-footer"><button id="openPrompt" type="button" aria-haspopup="dialog" aria-controls="promptDialog" data-i18n="analysisPrompt">論文分析 Prompt</button></div>
+</aside>
+<section class="desk"><div class="head"><div><small>RESEARCH COMPASS</small><h1 id="headline">全部論文</h1></div><span id="stats"></span></div>
+<div class="tabs"><button id="mapTab" class="active" data-i18n="mapTab">關聯圖譜</button><button id="readerTab" data-i18n="readerTab">分層閱讀</button></div>
+<div id="mapview"><div class="maptools"><span data-i18n="relations">論文關係</span><button id="addEdge" data-i18n="addRelation">＋ 建立關係</button></div><div class="viewport"><div id="map"></div></div><div id="relations"></div></div>
+<div id="reader" hidden></div></section>
+<aside class="assistant"><small>RESEARCH ASSISTANT</small><h2 data-i18n="chat">研究對話</h2><label><span data-i18n="scope">檢索範圍</span><select id="scope"><option value="one" data-i18n="scopeOne">目前論文</option><option value="topic" data-i18n="scopeTopic">目前圖譜（最多 12 篇）</option></select></label><div id="chat" aria-live="polite"></div><form id="ask"><textarea id="question" rows="3" data-i18n-placeholder="askPlaceholder" placeholder="比較研究方法，或請 AI 新增一則筆記…" required></textarea><button class="primary" data-i18n="ask">送出問題 ↗</button></form></aside>
+</main><div id="notice" role="status" hidden></div>
+<dialog id="promptDialog" aria-labelledby="promptTitle">
+  <h2 id="promptTitle" data-i18n="analysisPrompt">論文分析 Prompt</h2>
+  <p data-i18n="promptIntro">將 PDF 與下方 Prompt 一起交給你慣用的 AI，再貼上 Markdown 或匯入 .md 檔。</p>
+  <label for="promptText" data-i18n="fixedPrompt">固定 Prompt</label>
+  <textarea id="promptText" rows="12" readonly></textarea>
+  <div class="actions"><button type="button" class="primary" id="copyPrompt" data-i18n="copyPrompt">複製 Prompt</button><button type="button" data-close data-i18n="close">關閉</button></div>
+  <p id="copyStatus" role="status"></p>
+</dialog>
+<dialog id="upload"><form id="uploadForm"><h2 data-i18n="importPaper">匯入論文</h2><label><span data-i18n="sourcePdf">原始 PDF</span><input required type="file" name="pdf" accept="application/pdf"></label><label><span data-i18n="paperTitle">論文名稱</span><input name="title" data-i18n-placeholder="titlePlaceholder" placeholder="留白以讀取 PDF 標題"></label><label><span data-i18n="topic">研究主題</span><input name="topic" list="existing" data-i18n-placeholder="topicPlaceholder" placeholder="例如 GPU branch divergence"><datalist id="existing"></datalist></label><details><summary data-i18n="importNotes">一併匯入自己的 AI 筆記</summary><label><span data-i18n="chooseMd">選取 Markdown 檔</span><input type="file" data-md-target="importNotes" accept=".md,.markdown,text/markdown"></label><label><span data-i18n="pasteMd">或貼上 Markdown（亦接受舊版 JSON）</span><textarea id="importNotes" name="notes" rows="7"></textarea></label></details><div class="actions"><button type="button" data-close data-i18n="cancel">取消</button><button class="primary" data-i18n="import">匯入</button></div></form></dialog>
+<dialog id="edgebox"><form id="edgeForm"><h2 data-i18n="addEdgeTitle">建立論文關係</h2><label><span data-i18n="from">起點論文</span><select name="src"></select></label><label><span data-i18n="kind">關係</span><select name="kind"><option value="共同問題" data-kind="共同問題">共同問題</option><option value="延伸方法" data-kind="延伸方法">延伸方法</option><option value="引用" data-kind="引用">引用</option><option value="比較基準" data-kind="比較基準">比較基準</option><option value="研究假設" data-kind="研究假設">研究假設</option></select></label><label><span data-i18n="to">終點論文</span><select name="dst"></select></label><label><span data-i18n="reason">理由與出處</span><textarea required name="reason" data-i18n-placeholder="reasonPlaceholder" placeholder="例如：起點論文在 §4.2 把終點論文作為 baseline。"></textarea></label><div class="actions"><button type="button" data-close data-i18n="cancel">取消</button><button class="primary" data-i18n="saveRelation">儲存關係</button></div></form></dialog>
+<dialog id="displayDialog" aria-labelledby="displayTitle"><h2 id="displayTitle" data-i18n="displayTitle">字體設定</h2>
+  <div class="field"><span id="fontSizeLabel" data-i18n="fontSize">字體大小</span><div class="stepper" role="group" aria-labelledby="fontSizeLabel"><button type="button" id="fontSmaller" data-i18n-aria="smaller">A−</button><output id="fontScale" aria-live="polite">100%</output><button type="button" id="fontLarger" data-i18n-aria="larger">A+</button></div></div>
+  <label><span data-i18n="zhFont">中文字體</span><select id="zhFont"><option value="jhenghei" data-i18n="zhJhenghei">微軟正黑體（原始）</option><option value="kai" data-i18n="zhKai">標楷體</option></select></label>
+  <label><span data-i18n="enFont">英文字體</span><select id="enFont"><option value="times">Times New Roman</option><option value="system" data-i18n="enSystem">系統字體（原始）</option></select></label>
+  <p class="font-sample" data-i18n="fontSample">研究方法比較 Research method comparison 0123</p>
+  <div class="actions"><button type="button" id="displayReset" data-i18n="reset">恢復預設</button><button type="button" data-close data-i18n="close">關閉</button></div>
+</dialog>
+<dialog id="noticesDialog" aria-labelledby="noticesTitle"><h2 id="noticesTitle" data-i18n="recentNotices">最近任務通知</h2><div id="noticeList"></div><button data-close data-i18n="close">關閉</button></dialog>
+<dialog id="cropDialog" aria-labelledby="cropTitle"><h2 id="cropTitle" data-i18n="cropTitle">框選 PDF 原圖</h2>
+  <label><span data-i18n="pdfPage">PDF 頁面</span><select id="cropPage"></select></label>
+  <div class="crop-scroll"><div id="cropStage"><img id="cropImage" data-i18n-alt="pageImageAlt" alt="原始 PDF 頁面" draggable="false"><span hidden id="cropSelection"></span></div></div>
+  <p id="cropStatus" role="status"></p>
+  <div class="actions"><button id="saveCrop" class="primary" data-i18n="saveCrop">儲存框選</button><button id="wholePage" data-i18n="wholePage">使用整頁</button><button data-close data-i18n="cancel">取消</button></div>
+</dialog></body></html>

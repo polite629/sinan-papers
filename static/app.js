@@ -1,0 +1,289 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sections = {gist:'一句話重點', summary:'研究重點與結果', method:'技術特點', explanation:'完整解釋', limitations:'限制與未解問題'};
+let state = {papers:[],edges:[],account:{}}, topic = '', doc = null, tab = 'map', pageNo = 1, selectionTicket = 0;
+const analyses = new Set();
+let history = [], translating = false, activeChat = '', noticeTimer;
+const inTopic = () => state.papers.filter(p => !topic || p.topic === topic);
+function note(msg) {
+  clearTimeout(noticeTimer); const el = $('#notice'); el.textContent = msg; el.hidden = false;
+  noticeTimer = setTimeout(() => el.hidden = true, 6500);
+}
+let events = [];
+try {events = JSON.parse(localStorage.getItem('sinan-events') || '[]');} catch {}
+function updateNotices() {
+  const unread = events.filter(e=>!e.read).length;
+  $('#notices').textContent = unread ? t('notices')+' ('+unread+')' : t('notices');
+  try {localStorage.setItem('sinan-events',JSON.stringify(events));} catch {}
+}
+function finished(message) {
+  events.unshift({message,time:Date.now(),read:false});
+  events=events.slice(0,25);updateNotices();note(message);
+}
+updateNotices();
+function openNotices() {
+  $('#noticeList').innerHTML=events.length ? events.map(e=>'<p><small>'+esc(new Date(e.time).toLocaleString(locale()))+'</small><br>'+esc(e.message)+'</p>').join('') : '<p>'+esc(t('noNotices'))+'</p>';
+  events.forEach(e=>e.read=true);updateNotices();$('#noticesDialog').showModal();
+}
+async function api(url, payload) {
+  const opts = {};
+  if (payload !== undefined) {
+    opts.method = 'POST'; opts.headers = {'X-Sinan':'1'};
+    if (payload instanceof FormData) opts.body = payload;
+    else {opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(payload);}
+  }
+  const res = await fetch(url, opts), data = await res.json();
+  if (!res.ok) throw Error(typeof data.detail === 'string' ? data.detail : t('badData'));
+  return data;
+}
+async function run(btn, fn, waiting=t('working')) {
+  const label = btn.textContent, dialog = btn.closest('dialog');
+  dialog?.querySelector('.inlineError')?.remove(); btn.disabled = true; btn.textContent = waiting;
+  try { await fn(); } catch(e) {
+    if (dialog?.open) {const err=document.createElement('p');err.className='inlineError';err.textContent=e.message;dialog.querySelector('form').append(err);}
+    else note(e.message);
+  } finally {btn.disabled=false;btn.textContent=label;}
+}
+function selectTab(next) {
+  tab = next; $('#mapview').hidden = tab !== 'map'; $('#reader').hidden = tab !== 'reader';
+  $('#mapTab').classList.toggle('active',tab === 'map'); $('#readerTab').classList.toggle('active',tab === 'reader');
+}
+function resetChat() {
+  const key = $('#scope').value === 'one' ? 'one:'+doc?.id : 'topic:'+topic;
+  if (key !== activeChat) {activeChat=key;history=[];$('#chat').replaceChildren();}
+}
+async function openPaper(id, reading=true) {
+  const ticket = ++selectionTicket, next = id ? await api('/api/papers/'+id) : null;
+  if (ticket !== selectionTicket) return;
+  doc=next;pageNo=1;render();if(reading) selectTab('reader');
+}
+async function refresh(id, reading=false) {
+  state = await api('/api/state'); await openPaper(id || inTopic()[0]?.id, reading);
+}
+function render(keepDrafts=false) {
+  $('#connect').textContent=state.account.enabled ? (state.account.email || t('connected')) : 'Continue with ChatGPT';
+  const topics = [...new Set(state.papers.map(p=>p.topic))];
+  $('#topics').innerHTML=['',...topics].map(name=>'<button class="'+(name===topic?'picked':'')+'" data-topic="'+esc(name)+'">'+esc(name||t('allPapers'))+'</button>').join('');
+  $('#existing').innerHTML=topics.map(name=>'<option value="'+esc(name)+'">').join('');
+  const papers=inTopic();
+  $('#papers').innerHTML=papers.map(p=>'<button class="paperlink '+(doc?.id===p.id?'picked':'')+'" data-paper="'+p.id+'">'+esc(p.title)+'</button>').join('');
+  $('#headline').textContent=topic||t('allPapers'); $('#stats').textContent=t('paperCount',{n:papers.length});
+  drawGraph(papers); keepDrafts?renderReaderPreservingDrafts():renderReader(); resetChat(); selectTab(tab);
+}
+function drawGraph(papers) {
+  const map=$('#map'), ids=new Set(papers.map(p=>p.id));
+  const edges=state.edges.filter(e=>ids.has(e.src)&&ids.has(e.dst));
+  $('#addEdge').disabled=state.papers.length<2;
+  if(!papers.length){
+    map.style.width='';map.style.height='';
+    map.innerHTML='<div class="empty"><span class="mark">◈</span><strong>'+esc(t('emptyTitle'))+'</strong><p>'+esc(t('emptyBody'))+'</p><button data-import>'+esc(t('importPdf'))+'</button></div>';
+  }else{
+    // Lay out each connected component separately. Edges follow source -> target.
+    const positions=new Map();let offset=0, width=0;
+    // Card size and spacing follow the text size (see .node in style.css).
+    const s=display.scale, W=198*s, H=102*s, gapX=260*s, gapY=125*s, hw=W/2, hh=H/2;
+    for(const first of papers){
+      if(positions.has(first.id))continue;
+      let level=[first.id],depth=0,rows=1; const seen=new Set(level);
+      while(level.length){
+        const next=[]; rows=Math.max(rows,level.length);
+        level.forEach((id,j)=>{
+          positions.set(id,{x:20+depth*gapX,y:offset+22+j*gapY});
+          for(const e of edges){
+            const peer=e.src===id?e.dst:e.dst===id?e.src:null;
+            if(peer!==null&&!seen.has(peer)){seen.add(peer);next.push(peer);}
+          }
+        });
+        width=Math.max(width,42+W+depth*gapX);level=next;depth++;
+      }
+      offset+=rows*gapY+16;
+    }
+    map.style.width=width+'px';map.style.height=Math.max(330,offset+10)+'px';
+    const lines=edges.map(e=>{
+      const a=positions.get(e.src),b=positions.get(e.dst), dx=b.x-a.x,dy=b.y-a.y;
+      const k=Math.max(Math.abs(dx)/hw,Math.abs(dy)/hh);
+      return '<line x1="'+(a.x+hw+dx/k)+'" y1="'+(a.y+hh+dy/k)+'" x2="'+(b.x+hw-dx/k)+'" y2="'+(b.y+hh-dy/k)+'" stroke="#648978" stroke-width="2" marker-end="url(#arrow)"/>';
+    }).join('');
+    map.innerHTML='<svg width="100%" height="100%" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#648978"/></marker></defs>'+lines+'</svg>'+papers.map(p=>{
+      const a=positions.get(p.id);return '<button class="node" style="left:'+a.x+'px;top:'+a.y+'px" data-paper="'+p.id+'"><b>'+esc(p.title)+'</b><span>'+esc(p.gist||t('openNotes'))+'</span></button>';
+    }).join('');
+  }
+  const names=new Map(papers.map(p=>[p.id,p.title]));
+  $('#relations').innerHTML=edges.map(e=>'<article><b>'+esc(names.get(e.src))+' → '+esc(names.get(e.dst))+'</b><p>'+esc(kindLabel(e.kind))+' · '+esc(e.reason)+'</p></article>').join('');
+}
+function cited(text,pid) {
+  return esc(text).replace(/\[p\.\s*(\d+)\]/gi,(_,n)=>'<a target="_blank" rel="noopener" href="/pdf/'+pid+'#page='+Number(n)+'">[p.'+n+']</a>');
+}
+function renderReader() {
+  const el=$('#reader');
+  if(!doc){el.innerHTML='<p>'+esc(t('readerEmpty'))+'</p>';return;}
+  const p=doc.pages[pageNo-1], done=doc.pages.filter(x=>x.translation).length, readable=doc.pages.filter(x=>x.original.trim()).length;
+  el.innerHTML='<h2>'+esc(doc.title)+'</h2><div class="readtools"><button id="analyze">'+esc(t('analyze'))+'</button><a target="_blank" rel="noopener" href="/pdf/'+doc.id+'">'+esc(t('openPdf'))+'</a></div>'+
+    '<div id="markdownView" class="prose"></div>'+
+    '<details class="section"><summary>'+esc(t('editMd'))+'</summary><label>'+esc(t('chooseMdFile'))+'<input type="file" data-md-target="mdSource" accept=".md,.markdown,text/markdown"></label><textarea id="mdSource" aria-label="'+esc(t('mdSource'))+'" rows="10">'+esc(doc.notes.markdown||legacyMarkdown(doc.notes))+'</textarea><button id="saveMarkdown">'+esc(t('saveMd'))+'</button></details>'+
+    '<details class="section" open><summary>'+esc(t('personal'))+'</summary><textarea id="personal" rows="3" placeholder="'+esc(t('personalPlaceholder'))+'">'+esc(doc.personal)+'</textarea><button id="savePersonal">'+esc(t('savePersonal'))+'</button></details>'+
+    '<div class="section"><h3>'+esc(t('fullText'))+'</h3><div class="pagebar"><label>'+esc(t('page'))+'<select id="page">'+doc.pages.map(x=>'<option '+(x.n===pageNo?'selected':'')+' value="'+x.n+'">'+x.n+'</option>').join('')+'</select></label><span>'+esc(t('translated',{done,total:readable}))+'</span></div><a target="_blank" rel="noopener" href="/pdf/'+doc.id+'#page='+pageNo+'">'+esc(t('viewPage'))+'</a><details><summary>'+esc(t('original'))+'</summary><pre>'+esc(p.original||t('noTextLayer'))+'</pre></details><div class="readtools"><button id="translate">'+esc(t('translatePage'))+'</button><button id="translateAll">'+esc(t('translateAll'))+'</button></div><p class="pre">'+esc(p.translation||t('noTranslation'))+'</p></div>';
+  drawMarkdown($('#markdownView'),doc);
+  $('#analyze').disabled=analyses.has(doc.id);
+  if(analyses.has(doc.id))$('#analyze').textContent=t('analyzing');
+  $('#translate').disabled=translating||!p.original.trim()||!!p.translation;$('#translateAll').disabled=translating||done===readable;
+}
+async function translate(all, btn){
+  const target=doc, pages=all?target.pages.filter(p=>p.original.trim()&&!p.translation):[target.pages[pageNo-1]];
+  if(translating)return;
+  translating=true;$('#translate').disabled=true;$('#translateAll').disabled=true;
+  const task=all?t('taskAll',{title:target.title}):t('taskPage',{title:target.title,n:pages[0].n});
+  let count=0;
+  try {
+    for(const p of pages){
+      btn.textContent=t('translatingPage',{n:p.n});
+      const res=await api('/api/papers/'+target.id+'/translate/'+p.n,{});
+      p.translation=res.translation;count++;
+    }
+    finished(t('taskDone',{task,n:count}));
+  } catch(e) {
+    finished(t('taskFailed',{task,n:count,error:e.message}));
+  } finally {
+    translating=false;
+    if(doc?.id===target.id){
+      for(const p of target.pages)if(p.translation)doc.pages[p.n-1].translation=p.translation;
+    }
+    renderReaderPreservingDrafts();
+  }
+
+}
+function renderReaderPreservingDrafts(){
+  if(!doc)return;
+  const oldPersonal=$('#personal')?.value, oldMarkdown=$('#mdSource')?.value;
+  const wasEditing=$('#mdSource')?.closest('details')?.open;
+  renderReader();
+  if(oldPersonal!=null)$('#personal').value=oldPersonal;
+  if(wasEditing&&oldMarkdown!=null){$('#mdSource').value=oldMarkdown;$('#mdSource').closest('details').open=true;}
+}
+async function analyzeCurrent(){
+  const paper=doc;
+  if(analyses.has(paper.id))return;
+  analyses.add(paper.id);
+  const btn=$('#analyze');btn.disabled=true;btn.textContent=t('analyzing');
+  try{
+    await api('/api/papers/'+paper.id+'/analyze',{});
+  }catch(e){finished(t('analyzeFailed',{title:paper.title,error:e.message}));return;}
+  finally{analyses.delete(paper.id);if(doc?.id===paper.id){$('#analyze').disabled=false;$('#analyze').textContent=t('analyze');}}
+  finished(t('analyzeDone',{title:paper.title}));
+  try {
+    const fresh=await api('/api/papers/'+paper.id);
+    const card=state.papers.find(p=>p.id===paper.id);if(card)card.gist=fresh.notes.gist;
+    drawGraph(inTopic());
+    if(doc?.id===paper.id){doc=fresh;renderReaderPreservingDrafts();}
+  } catch(e){note(t('reopenToLoad'));}
+}
+function bubble(text, mine=false) {
+  const div=document.createElement('div');div.className='bubble'+(mine?' mine':'');div.textContent=text;$('#chat').append(div);div.scrollIntoView({block:'nearest'});return div;
+}
+function syncDisplayControls(){
+  $('#fontScale').value=Math.round(display.scale*100)+'%';
+  $('#fontSmaller').disabled=display.scale===SCALE_STEPS[0];$('#fontLarger').disabled=display.scale===SCALE_STEPS.at(-1);
+  $('#zhFont').value=display.zh;$('#enFont').value=display.en;
+}
+function changeDisplay(change){
+  updateDisplay(change);syncDisplayControls();
+  // Redraw so map cards and diagrams pick up the new size and fonts.
+  render(true);
+}
+function showImport(){const f=$('#uploadForm');f.reset();f.elements.topic.value=topic;$('#upload').showModal();}
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  if(btn.hasAttribute('data-close')){btn.closest('dialog').close();return;}
+  if(btn.hasAttribute('data-topic')){topic=btn.dataset.topic;await openPaper(inTopic()[0]?.id,false);selectTab('map');return;}
+  if(btn.dataset.paper){await openPaper(Number(btn.dataset.paper));return;}
+  if(btn.id==='import'||btn.hasAttribute('data-import'))return showImport();
+  if(btn.id==='notices')return openNotices();
+  if(btn.id==='displayButton'){syncDisplayControls();$('#displayDialog').showModal();return;}
+  if(btn.id==='fontSmaller'||btn.id==='fontLarger'){
+    const i=SCALE_STEPS.indexOf(display.scale)+(btn.id==='fontLarger'?1:-1);
+    if(i>=0&&i<SCALE_STEPS.length)changeDisplay({scale:SCALE_STEPS[i]});return;
+  }
+  if(btn.id==='displayReset')return changeDisplay({...DISPLAY_DEFAULTS});
+  if(btn.id==='lang'){setLanguage(lang==='en'?'zh-TW':'en');updateNotices();render(true);return;}
+  if(btn.dataset.figure)return openCrop(btn.dataset.figure);
+  if(btn.id==='mapTab')return selectTab('map');
+  if(btn.id==='readerTab')return selectTab('reader');
+  if(btn.id==='connect')return run(btn,async()=>{const r=await api('/api/connect',{});location.assign(r.url);});
+  if (btn.id === 'openPrompt') {
+    try {
+      const res=await fetch('/static/Sinan_Prompt.md');
+      if(!res.ok)throw Error();
+      $('#promptText').value=await res.text();
+    }catch{note(t('promptUnavailable'));return;}
+    $('#copyStatus').textContent = '';
+    $('#promptDialog').showModal();
+    return;
+  }
+  if (btn.id === 'copyPrompt') {
+    const field = $('#promptText');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      $('#copyStatus').textContent = t('copied');
+    } catch {
+      field.focus();
+      field.select();
+      $('#copyStatus').textContent = t('selectedForCopy');
+    }
+    return;
+  }
+  if(btn.id==='addEdge'){
+    const f=$('#edgeForm'),opts=state.papers.map(p=>'<option value="'+p.id+'">'+esc(p.title)+'</option>').join('');
+    f.elements.src.innerHTML=opts;f.elements.dst.innerHTML=opts;f.elements.src.value=doc?.id||state.papers[0].id;
+    f.elements.dst.value=state.papers.find(p=>p.id!==Number(f.elements.src.value)).id;$('#edgebox').showModal();return;
+  }
+  const id=doc?.id;
+  if(btn.id==='analyze')return analyzeCurrent();
+  if(btn.id==='savePersonal'||btn.id==='saveMarkdown')return run(btn,async()=>{
+    const change=btn.id==='savePersonal'?{personal:$('#personal').value}:{source:$('#mdSource').value};
+    await api('/api/papers/'+id+'/save',{revision:doc.revision,...change});await refresh(id,true);note(t('saved'));});
+  if(btn.id==='translate'||btn.id==='translateAll')return translate(btn.id==='translateAll',btn);
+});
+document.addEventListener('change',async e=>{
+  if(e.target.dataset.mdTarget){
+    const file=e.target.files[0],field=document.getElementById(e.target.dataset.mdTarget);
+    if(file && field){
+      try{field.value=await file.text();}catch{note(t('mdUnreadable'));}
+    }
+    return;
+  }
+if(e.target.id==='zhFont'||e.target.id==='enFont'){changeDisplay({[e.target.id==='zhFont'?'zh':'en']:e.target.value});return;}
+if(e.target.id==='page'){pageNo=Number(e.target.value);renderReader();}if(e.target.id==='scope')resetChat();});
+$('#uploadForm').onsubmit=e=>{
+  e.preventDefault();const f=e.target;run(e.submitter,async()=>{const r=await api('/api/import',new FormData(f));topic='';await refresh(r.id,true);$('#upload').close();note(t('imported'));});
+};
+$('#edgeForm').onsubmit=e=>{
+  e.preventDefault();run(e.submitter,async()=>{const form=Object.fromEntries(new FormData(e.target));await api('/api/edges',form);await refresh(doc?.id);$('#edgebox').close();note(t('relationSaved'));});
+};
+$('#ask').onsubmit=e=>{
+  e.preventDefault();const q=$('#question').value.trim(), ids=$('#scope').value==='one'?(doc?[doc.id]:[]):inTopic().map(p=>p.id);
+  if(!ids.length||ids.length>12)return note(t('scopeLimit'));
+  if(!q)return;
+  const key=activeChat;
+  run(e.submitter,async()=>{
+    bubble(q,true);const r=await api('/api/ask',{question:q,ids,history:history.slice(-6)});
+    if(activeChat!==key)return;
+    history.push(q,r.answer);$('#question').value='';
+    const box=bubble(r.answer);
+    if(r.sources.length){const details=document.createElement('details');const label=document.createElement('summary');label.textContent=t('sources');details.append(label);
+      for(const s of r.sources){const a=document.createElement('a');a.href='/pdf/'+s.id+'#page='+s.page;a.target='_blank';a.rel='noopener';a.textContent='['+s.key+'] '+s.title;details.append(a,document.createElement('br'));}
+      box.append(details);}
+    if(r.proposal){
+      const p=r.proposal, preview=document.createElement('p'),apply=document.createElement('button');
+      preview.textContent=p.type==='note'?t('proposeNote')+p.text:t('proposeEdge')+kindLabel(p.kind)+' · '+p.reason;apply.textContent=t('applyProposal');
+      box.append(preview,apply);apply.onclick=()=>run(apply,async()=>{
+        if(p.type==='note'){const d=await api('/api/papers/'+p.id);await api('/api/papers/'+p.id+'/save',{revision:d.revision,personal:[d.personal,p.text].filter(Boolean).join('\n\n')});}
+        else await api('/api/edges',p);
+        apply.remove();await refresh(doc?.id);note(t('proposalSaved'));
+      });
+    }
+  },t('answering'));
+};
+applyI18n();
+document.addEventListener('DOMContentLoaded',()=>refresh().catch(e=>note(e.message)));
+const message=new URLSearchParams(location.search).get('message');if(message){note(message);window.history.replaceState({},'',location.pathname);}
