@@ -73,6 +73,17 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(self.pref.exists())
 
 
+class OutputTests(unittest.TestCase):
+    def test_redirected_output_survives_a_narrow_encoding(self):
+        raw = io.BytesIO()
+        narrow = io.TextIOWrapper(raw, encoding="cp1252")  # like a redirected stream on Windows
+        with patch.object(launcher.sys, "stdout", narrow), patch.object(launcher.sys, "stderr", None):
+            launcher.safe_output()
+            print("Sinan · 論文司南", file=launcher.sys.stdout)
+            launcher.sys.stdout.flush()
+        self.assertEqual(raw.getvalue().decode("utf-8"), "Sinan · 論文司南\n")
+
+
 class WindowsLauncherTests(unittest.TestCase):
     """Native Windows behaviour, simulated on any OS by patching the platform checks."""
 

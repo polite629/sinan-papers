@@ -574,6 +574,8 @@ class LocalServer(uvicorn.Server):
 
 
 def run(open_browser=False):
+    from launcher import safe_output
+    safe_output()
     os.umask(0o077)
     server = LocalServer(uvicorn.Config(app, host="127.0.0.1", port=8765, access_log=False))
     server.open_browser = open_browser

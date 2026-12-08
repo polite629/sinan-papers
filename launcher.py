@@ -35,6 +35,21 @@ WINDOWS_D_LIBRARY = Path("D:/SinanData")
 WINDOWS_HOME_LIBRARY = Path.home() / "SinanData"
 
 
+def safe_output():
+    """Keep printing when a stream cannot encode the Chinese name, as with cp1252 on
+    Windows: redirected output switches to UTF-8, and a console replaces what it cannot show."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            if stream.isatty():
+                stream.reconfigure(errors="replace")
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
 def on_wsl():
     return "microsoft" in platform.release().lower() or "WSL_DISTRO_NAME" in os.environ
 
@@ -183,6 +198,7 @@ def main():
 
 if __name__ == "__main__":
     os.umask(0o077)
+    safe_output()
     try:
         main()
     except (KeyboardInterrupt, EOFError):

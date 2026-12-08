@@ -10,7 +10,7 @@ import httpx
 from pypdf import PdfWriter
 
 base = "http://127.0.0.1:8765"
-for _ in range(60):
+for _ in range(180):  # up to 90 s: antivirus may scan a new executable first
     try:
         httpx.get(base, timeout=1)
         break

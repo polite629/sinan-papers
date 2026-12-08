@@ -28,12 +28,18 @@ jobs:
         shell: pwsh
         run: |
           $data = Join-Path $env:RUNNER_TEMP "sinan-data"
-          $app = Start-Process -FilePath "dist\Sinan\Sinan.exe" -ArgumentList "--data-dir", $data, "--yes", "--no-browser" -PassThru -NoNewWindow
+          $out = Join-Path $env:RUNNER_TEMP "sinan.out"
+          $err = Join-Path $env:RUNNER_TEMP "sinan.err"
+          $app = Start-Process -FilePath "dist\Sinan\Sinan.exe" -ArgumentList "--data-dir", $data, "--yes", "--no-browser" `
+            -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
           try {
             python scripts/smoke_test.py
             if ($LASTEXITCODE -ne 0) { throw "Smoke test failed" }
           } finally {
             Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+            # Show what Sinan.exe printed, so a failure can be diagnosed from this log.
+            Write-Host "--- Sinan.exe output ---"
+            Get-Content $out, $err -ErrorAction SilentlyContinue
           }
       - name: Package
         shell: pwsh
