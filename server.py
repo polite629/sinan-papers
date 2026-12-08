@@ -17,11 +17,13 @@ import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 import connection as ai
 from figures import render_png
+from messages import language, localize
 
 BASE = Path(__file__).resolve().parent
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -56,10 +58,10 @@ with db() as c:
 @app.middleware("http")
 async def local_only(req, call):
     if req.headers.get("host") != "127.0.0.1:8765":
-        return JSONResponse({"detail": "請使用 http://127.0.0.1:8765"}, 403)
+        return JSONResponse({"detail": localize("請使用 http://127.0.0.1:8765", language(req))}, 403)
     if req.method == "POST" and (req.headers.get("x-sinan") != "1" or
                                  req.headers.get("origin", ai.ORIGIN) != ai.ORIGIN):
-        return JSONResponse({"detail": "請從本機工作區操作。"}, 403)
+        return JSONResponse({"detail": localize("請從本機工作區操作。", language(req))}, 403)
     res = await call(req)
     res.headers["Cache-Control"] = "no-store"
     res.headers["Referrer-Policy"] = "no-referrer"
@@ -69,12 +71,17 @@ async def local_only(req, call):
 
 @app.exception_handler(ValueError)
 async def invalid(req, error):
-    return JSONResponse({"detail": str(error)}, 400)
+    return JSONResponse({"detail": localize(str(error), language(req))}, 400)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(req, error):
+    return JSONResponse({"detail": localize(error.detail, language(req))}, error.status_code, headers=error.headers)
 
 
 @app.exception_handler(httpx.HTTPError)
 async def network(req, error):
-    return JSONResponse({"detail": "無法連線至 OpenAI，請檢查網路並重試。"}, 502)
+    return JSONResponse({"detail": localize("無法連線至 OpenAI，請檢查網路並重試。", language(req))}, 502)
 
 
 @app.get("/")
@@ -99,7 +106,7 @@ def callback(req: Request):
         message = str(error) if type(error) is ValueError else "登入未成功，請重新連線。"
     except Exception:
         message = "無法驗證登入，請檢查網路與電腦時間，再重新連線。"
-    res = RedirectResponse("/?" + urlencode({"message": message}), status_code=303)
+    res = RedirectResponse("/?" + urlencode({"message": localize(message, language(req))}), status_code=303)
     res.delete_cookie("sinan_login")
     return res
 

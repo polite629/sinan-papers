@@ -35,7 +35,7 @@ const I18N = {
     saved: '已儲存。', imported: '已匯入論文。', relationSaved: '已儲存關係。', scopeLimit: '請選擇包含 1 到 12 篇論文的研究主題。',
     sources: '本次檢索段落', proposeNote: '新增筆記：', proposeEdge: '新增關係：', applyProposal: '套用提案',
     proposalSaved: '提案已儲存。', answering: '檢索與回答中…',
-    editInfo: '編輯論文資訊', saveInfo: '儲存', useNoteTitle: '使用筆記標題：{title}', infoSaved: '已更新論文資訊。',
+    uncategorized: '未分類', editInfo: '編輯論文資訊', saveInfo: '儲存', useNoteTitle: '使用筆記標題：{title}', infoSaved: '已更新論文資訊。',
     mdEmpty: '匯入 Markdown，或點「產生分層筆記」。', image: '圖片', diagramTitle: 'AI 教學流程圖', mermaidSource: 'Mermaid 原始碼',
     figureAlt: '論文原圖 {label}', figureSaved: '原圖 {label} · p.{page} · 調整框選', figureSelect: '框選 PDF 原圖 {label}',
     diagramError: '圖表無法繪製，請展開下方的 Mermaid 原始碼核對語法。',
@@ -76,7 +76,7 @@ const I18N = {
     saved: 'Saved.', imported: 'Paper imported.', relationSaved: 'Relation saved.', scopeLimit: 'Choose a topic with 1 to 12 papers.',
     sources: 'Retrieved passages', proposeNote: 'Add note: ', proposeEdge: 'Add relation: ', applyProposal: 'Apply proposal',
     proposalSaved: 'Proposal saved.', answering: 'Searching and answering…',
-    editInfo: 'Edit paper info', saveInfo: 'Save', useNoteTitle: 'Use note title: {title}', infoSaved: 'Paper info updated.',
+    uncategorized: 'Uncategorized', editInfo: 'Edit paper info', saveInfo: 'Save', useNoteTitle: 'Use note title: {title}', infoSaved: 'Paper info updated.',
     mdEmpty: 'Import Markdown, or click “Generate layered notes”.', image: 'Image', diagramTitle: 'AI diagram', mermaidSource: 'Mermaid source',
     figureAlt: 'Paper figure {label}', figureSaved: 'Figure {label} · p.{page} · adjust selection', figureSelect: 'Select figure {label} in the PDF',
     diagramError: 'The diagram could not be drawn. Open the Mermaid source below to check its syntax.',
@@ -85,14 +85,24 @@ const I18N = {
     fontSample: '研究方法比較 Research method comparison 0123'
   }
 };
-let lang = 'zh-TW';
-try { if (localStorage.getItem('sinan-lang') === 'en') lang = 'en'; } catch {}
+// A saved choice wins; otherwise Chinese browsers get Traditional Chinese and everyone else English.
+function browserLanguage() {
+  const first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+  return /^zh\b/i.test(first) ? 'zh-TW' : 'en';
+}
+let lang = browserLanguage();
+try { const saved = localStorage.getItem('sinan-lang'); if (saved === 'en' || saved === 'zh-TW') lang = saved; } catch {}
+// The server reads this cookie to localize its messages and AI output.
+function shareLanguage() { document.cookie = 'sinan_lang=' + lang + '; path=/; max-age=31536000; samesite=strict'; }
+shareLanguage();
 const locale = () => lang === 'en' ? 'en-US' : 'zh-TW';
 
 function t(key, vars = {}) {
   const text = I18N[lang][key] ?? I18N['zh-TW'][key] ?? key;
   return text.replace(/\{(\w+)\}/g, (m, name) => name in vars ? vars[name] : m);
 }
+// The server files papers without a topic under 未分類; show that name in the interface language.
+const topicLabel = name => (name === '未分類' ? t('uncategorized') : name);
 const kindLabel = kind => (I18N[lang]['kind.' + kind] ? t('kind.' + kind) : kind);
 
 function applyI18n(root = document) {
@@ -110,5 +120,6 @@ function applyI18n(root = document) {
 function setLanguage(next) {
   lang = next === 'en' ? 'en' : 'zh-TW';
   try { localStorage.setItem('sinan-lang', lang); } catch {}
+  shareLanguage();
   applyI18n();
 }

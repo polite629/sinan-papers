@@ -64,11 +64,11 @@ async function refresh(id, reading=false) {
 function render(keepDrafts=false) {
   $('#connect').textContent=state.account.enabled ? (state.account.email || t('connected')) : 'Continue with ChatGPT';
   const topics = [...new Set(state.papers.map(p=>p.topic))];
-  $('#topics').innerHTML=['',...topics].map(name=>'<button class="'+(name===topic?'picked':'')+'" data-topic="'+esc(name)+'">'+esc(name||t('allPapers'))+'</button>').join('');
+  $('#topics').innerHTML=['',...topics].map(name=>'<button class="'+(name===topic?'picked':'')+'" data-topic="'+esc(name)+'">'+esc(name?topicLabel(name):t('allPapers'))+'</button>').join('');
   $('#existing').innerHTML=topics.map(name=>'<option value="'+esc(name)+'">').join('');
   const papers=inTopic();
   $('#papers').innerHTML=papers.map(p=>'<button class="paperlink '+(doc?.id===p.id?'picked':'')+'" data-paper="'+p.id+'">'+esc(p.title)+'</button>').join('');
-  $('#headline').textContent=topic||t('allPapers'); $('#stats').textContent=t('paperCount',{n:papers.length});
+  $('#headline').textContent=topic?topicLabel(topic):t('allPapers'); $('#stats').textContent=t('paperCount',{n:papers.length});
   drawGraph(papers); keepDrafts?renderReaderPreservingDrafts():renderReader(); resetChat(); selectTab(tab);
 }
 function drawGraph(papers) {
