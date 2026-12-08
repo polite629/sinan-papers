@@ -73,6 +73,30 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(gist("---\ntitle: only\n---\n\nBody text."), "Body text.")
         self.assertEqual(gist("---\nnot closed\n# T\n\n## A\nx"), "x")
 
+    def test_model_calls_follow_interface_language(self):
+        from unittest.mock import patch
+        pid = self.importing(width=202)
+        server.edit(pid, server.Change(revision=0, source="x"))
+        with server.db() as c:
+            c.execute("UPDATE pages SET original='Some text' WHERE paper=?", (pid,))
+        calls = []
+
+        def fake(task, material, lang="zh-TW"):
+            calls.append((task, lang))
+            return "# T\n\n## One-Sentence Summary\nok"
+        with patch.object(server.ai, "generate", fake):
+            self.client.cookies.set("sinan_lang", "en")
+            try:
+                self.assertEqual(self.client.post(f"/api/papers/{pid}/analyze", headers=HEADERS).status_code, 200)
+                self.assertEqual(self.client.post(f"/api/papers/{pid}/translate/1", headers=HEADERS).status_code, 200)
+            finally:
+                self.client.cookies.clear()
+            self.assertEqual(self.client.post("/api/ask", headers=HEADERS, json={"ids": [pid], "question": "q"}).status_code, 200)
+        self.assertTrue(calls[0][0].startswith(server.prompt_file("en").read_text(encoding="utf-8")[:40]))
+        self.assertEqual([lang for _, lang in calls], ["en", "en", "zh-TW", "zh-TW"])
+        self.assertIn("into English", calls[1][0])
+        self.assertEqual(self.client.get(f"/api/papers/{pid}").json()["notes"]["gist"], "ok")
+
     def test_localize_templates(self):
         from messages import localize
         self.assertEqual(localize("模型請求失敗（HTTP 429），請檢查授權、方案額度與網路。", "en"),

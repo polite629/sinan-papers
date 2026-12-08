@@ -230,7 +230,7 @@ document.addEventListener('click',async e=>{
   if(btn.id==='connect')return run(btn,async()=>{const r=await api('/api/connect',{});location.assign(r.url);});
   if (btn.id === 'openPrompt') {
     try {
-      const res=await fetch('/static/Sinan_Prompt.md');
+      const res=await fetch(lang==='en'?'/static/prompt.en.md':'/static/prompt.zh-TW.md');
       if(!res.ok)throw Error();
       $('#promptText').value=await res.text();
     }catch{note(t('promptUnavailable'));return;}

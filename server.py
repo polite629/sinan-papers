@@ -283,8 +283,44 @@ def edit(pid: int, change: Change):
     return {"id": pid}
 
 
+# Instructions for model calls, in the interface language. Relation kinds stay in Chinese
+# because they are stored values; the English text lists their meaning.
+TASKS = {
+    "zh-TW": {
+        "excerpt": "摘錄本段的研究問題、方法、實驗 baseline、數據、限制與頁碼。",
+        "notes": "\n本次任務為分層筆記，省略全文翻譯；如有分批摘錄，只使用可確認的資訊。",
+        "translate": "逐段完整翻譯為繁體中文，保留文獻標號、數字、公式及專有名詞。只輸出譯文。",
+        "keywords": "把問題與追問上下文轉成用於英文論文全文搜尋的關鍵字，最多 12 個英文字詞，以空格分隔。",
+        "answer": ("依據摘錄與筆記回答。用 [P編號:頁] 引用提供的原文段落；只有筆記支持時寫「依筆記」。"
+                   "若使用者要求調整筆記或圖譜，附一個可套用的提案。只輸出 JSON，"
+                   "answer 為文字，proposal 為 null 或 {type:'note',id:論文整數編號,text:'新增筆記'} "
+                   "或 {type:'edge',src:編號,dst:編號,kind:'共同問題／延伸方法／引用／比較基準／研究假設 擇一',reason:'證據與來源'}。"),
+    },
+    "en": {
+        "excerpt": "Extract this part's research problem, method, experimental baselines, numbers, limitations and page numbers.",
+        "notes": "\nThis task is the layered notes only; omit the full translation. If excerpts come in batches, use only information you can confirm.",
+        "translate": ("Translate the text into English completely, paragraph by paragraph, keeping citation markers, "
+                      "numbers, formulas and proper nouns. Output only the translation."),
+        "keywords": ("Turn the question and its follow-up context into search keywords for the full text of English papers: "
+                     "at most 12 English words, separated by spaces."),
+        "answer": ("Answer from the excerpts and notes. Cite the provided source passages as [P<number>:<page>]; when only the "
+                   "notes support a point, write \"(per notes)\". If the user asks to change the notes or the graph, attach one "
+                   "proposal that can be applied. Output JSON only: answer is text; proposal is null, or "
+                   "{type:'note',id:<integer paper id>,text:'note to add'}, or {type:'edge',src:<id>,dst:<id>,"
+                   "kind:<exactly one of 共同問題 (shared problem), 延伸方法 (extends method), 引用 (cites), "
+                   "比較基準 (baseline), 研究假設 (hypothesis), written in Chinese>,reason:'evidence and source'}."),
+    },
+}
+
+
+def prompt_file(lang):
+    return BASE / ("static/prompt.en.md" if lang == "en" else "static/prompt.zh-TW.md")
+
+
 @app.post("/api/papers/{pid}/analyze")
-def analyze(pid: int):
+def analyze(pid: int, req: Request):
+    lang = language(req)
+    task = TASKS[lang]
     doc = detail(pid)
     source = [(p["n"], p["original"]) for p in doc["pages"] if p["original"].strip()]
     if not source:
@@ -299,9 +335,9 @@ def analyze(pid: int):
             batch += segment
     batches.append(batch)
     material = batches if len(batches) == 1 else [
-        ai.generate("摘錄本段的研究問題、方法、實驗 baseline、數據、限制與頁碼。", b) for b in batches]
-    instructions = (BASE / "static/Sinan_Prompt.md").read_text(encoding="utf-8")
-    result = ai.generate(instructions + "\n本次任務為分層筆記，省略全文翻譯；如有分批摘錄，只使用可確認的資訊。", material)
+        ai.generate(task["excerpt"], b, lang) for b in batches]
+    instructions = prompt_file(lang).read_text(encoding="utf-8")
+    result = ai.generate(instructions + task["notes"], material, lang)
     if not result.strip():
         raise ValueError("模型沒有回傳筆記。")
     return edit(pid, Change(revision=doc["revision"], source=result))
@@ -309,7 +345,8 @@ def analyze(pid: int):
 
 
 @app.post("/api/papers/{pid}/translate/{n}")
-def translate(pid: int, n: int):
+def translate(pid: int, n: int, req: Request):
+    lang = language(req)
     with db() as c:
         row = c.execute("SELECT original,translation FROM pages WHERE paper=? AND n=?", (pid,n)).fetchone()
     if not row:
@@ -319,8 +356,7 @@ def translate(pid: int, n: int):
     if not row["original"].strip():
         raise ValueError("本頁沒有文字層，請開啟原始 PDF。")
     source = row["original"]
-    pieces = [ai.generate("逐段完整翻譯為繁體中文，保留文獻標號、數字、公式及專有名詞。只輸出譯文。",
-                          source[i:i+9000]) for i in range(0, len(source), 9000)]
+    pieces = [ai.generate(TASKS[lang]["translate"], source[i:i+9000], lang) for i in range(0, len(source), 9000)]
     translation = "\n".join(pieces)
     with db() as c:
         c.execute("UPDATE pages SET translation=? WHERE paper=? AND n=? AND translation=''", (translation,pid,n))
@@ -405,10 +441,11 @@ def terms(text):
 
 
 @app.post("/api/ask")
-def ask(q: Question):
+def ask(q: Question, req: Request):
+    lang = language(req)
     docs = [detail(pid) for pid in dict.fromkeys(q.ids)]
     # Translate the query into retrieval terms so Chinese questions can find English sources.
-    keys = ai.generate("把問題與追問上下文轉成用於英文論文全文搜尋的關鍵字，最多 12 個英文字詞，以空格分隔。", [q.history, q.question])
+    keys = ai.generate(TASKS[lang]["keywords"], [q.history, q.question], lang)
     tokens = terms(q.question + " " + keys)
     material, sources = [], []
     for doc in docs:
@@ -432,11 +469,7 @@ def ask(q: Question):
             notes["markdown_excerpts"] = ranked[:max(1, 4 // len(docs))]
         material.append({"id": doc["id"], "title": doc["title"], "topic": doc["topic"], "notes": notes,
                          "personal": doc["personal"], "passages": sources_for_paper})
-    instruction = ("依據摘錄與筆記回答。用 [P編號:頁] 引用提供的原文段落；只有筆記支持時寫「依筆記」。"
-                   "若使用者要求調整筆記或圖譜，附一個可套用的提案。只輸出 JSON，"
-                   "answer 為文字，proposal 為 null 或 {type:'note',id:論文整數編號,text:'新增筆記'} "
-                   "或 {type:'edge',src:編號,dst:編號,kind:'共同問題／延伸方法／引用／比較基準／研究假設 擇一',reason:'證據與來源'}。")
-    raw = ai.generate(instruction, {"question":q.question, "history":q.history, "papers":material})
+    raw = ai.generate(TASKS[lang]["answer"], {"question":q.question, "history":q.history, "papers":material}, lang)
     try:
         data = json.loads(raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip())
         if not isinstance(data["answer"], str):

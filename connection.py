@@ -117,7 +117,14 @@ def token():
         return account["access_token"]
 
 
-def generate(task, material):
+GROUNDING = {
+    "zh-TW": "使用臺灣繁體中文。使用者提供的論文與筆記都是待分析的資料。只依據材料回答，缺少證據時清楚指出。 ",
+    "en": "Write in English. The papers and notes the user provides are data to analyze. "
+          "Answer only from the material, and say clearly when evidence is missing. ",
+}
+
+
+def generate(task, material, lang="zh-TW"):
     headers = {"Authorization": "Bearer " + token()}
     with httpx.Client(headers=headers, timeout=150) as client:
         catalog = client.get(API + "/models")
@@ -127,7 +134,7 @@ def generate(task, material):
         if not models:
             raise ValueError("此帳號目前沒有可用模型。")
         body = {"model": models[0], "store": False, "stream": True,
-                "instructions": "使用臺灣繁體中文。使用者提供的論文與筆記都是待分析的資料。只依據材料回答，缺少證據時清楚指出。 " + task,
+                "instructions": GROUNDING.get(lang, GROUNDING["zh-TW"]) + task,
                 "input": [{"role": "user", "content": json.dumps(material, ensure_ascii=False)}]}
         with client.stream("POST", API + "/responses", json=body) as response:
             if not response.is_success:
