@@ -385,6 +385,31 @@ $('#ask').onsubmit=e=>{
     }
   },t('answering'));
 };
+// Column dividers: drag to resize, double-click or Home to reset, arrow keys to nudge.
+for(const handle of document.querySelectorAll('.resizer')){
+  const key=handle.dataset.resize, pane=handle.parentElement, limit=LAYOUT_LIMITS[key];
+  const largest=()=>Math.min(limit.max,innerWidth*limit.vw/100);
+  const sync=()=>{
+    handle.setAttribute('aria-valuemin',limit.min);handle.setAttribute('aria-valuemax',Math.round(largest()));
+    handle.setAttribute('aria-valuenow',Math.round(pane.getBoundingClientRect().width));
+  };
+  const resize=width=>{updateLayout({[key]:Math.min(largest(),width)});sync();};
+  handle.onpointerdown=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();handle.setPointerCapture?.(e.pointerId);handle.classList.add('dragging');document.body.classList.add('resizing');
+    handle.onpointermove=m=>{const r=pane.getBoundingClientRect();resize(key==='rail'?m.clientX-r.left:r.right-m.clientX);};
+    handle.onpointerup=handle.onpointercancel=()=>{handle.onpointermove=null;handle.classList.remove('dragging');document.body.classList.remove('resizing');};
+  };
+  handle.ondblclick=()=>{updateLayout({[key]:null});sync();};
+  handle.onkeydown=e=>{
+    const step=e.shiftKey?48:16, width=pane.getBoundingClientRect().width, wider=key==='rail'?'ArrowRight':'ArrowLeft';
+    if(e.key==='Home'){updateLayout({[key]:null});sync();}
+    else if(e.key==='ArrowLeft'||e.key==='ArrowRight')resize(width+(e.key===wider?step:-step));
+    else return;
+    e.preventDefault();
+  };
+  sync();
+}
 applyI18n();
 document.addEventListener('DOMContentLoaded',()=>refresh().catch(e=>note(e.message)));
 const message=new URLSearchParams(location.search).get('message');if(message){note(message);window.history.replaceState({},'',location.pathname);}

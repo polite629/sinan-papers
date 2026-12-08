@@ -32,4 +32,31 @@ function updateDisplay(change) {
   try { localStorage.setItem('sinan-display', JSON.stringify(display)); } catch {}
 }
 
+// Column widths chosen by dragging the dividers. Each is capped by the window width,
+// so a smaller window never squeezes out the reading area.
+const LAYOUT_LIMITS = {rail: {min: 150, max: 480, vw: 25}, assistant: {min: 240, max: 720, vw: 40}};
+const layout = {};
+try { Object.assign(layout, JSON.parse(localStorage.getItem('sinan-layout') || '{}')); } catch {}
+
+function applyLayout() {
+  const root = document.documentElement.style;
+  for (const [key, limit] of Object.entries(LAYOUT_LIMITS)) {
+    const width = layout[key];
+    if (Number.isFinite(width)) {
+      layout[key] = Math.round(Math.min(limit.max, Math.max(limit.min, width)));
+      root.setProperty('--' + key + '-col', 'min(' + layout[key] + 'px, ' + limit.vw + 'vw)');
+    } else {
+      delete layout[key];
+      root.removeProperty('--' + key + '-col');
+    }
+  }
+}
+
+function updateLayout(change) {
+  Object.assign(layout, change);
+  applyLayout();
+  try { localStorage.setItem('sinan-layout', JSON.stringify(layout)); } catch {}
+}
+
 applyDisplay();
+applyLayout();
