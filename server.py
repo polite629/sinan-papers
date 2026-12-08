@@ -10,6 +10,7 @@ import sys
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -81,7 +82,7 @@ async def http_error(req, error):
 
 @app.exception_handler(httpx.HTTPError)
 async def network(req, error):
-    return JSONResponse({"detail": localize("無法連線至 OpenAI，請檢查網路並重試。", language(req))}, 502)
+    return JSONResponse({"detail": localize("無法連線至 AI 服務，請檢查網路或 API 網址後重試。", language(req))}, 502)
 
 
 @app.get("/")
@@ -97,11 +98,33 @@ def connect():
     return result
 
 
+class Provider(BaseModel):
+    active: Literal["api", "chatgpt"]
+    base_url: str | None = Field(None, max_length=500)
+    api_key: str | None = Field(None, max_length=1000)
+    model: str | None = Field(None, max_length=200)
+    clear_key: bool = False
+
+
+@app.post("/api/provider")
+def provider(p: Provider):
+    ai.configure(p.active, p.base_url, p.api_key, p.model, p.clear_key)
+    return ai.status()
+
+
+@app.post("/api/provider/test")
+def provider_test(req: Request):
+    reply = ai.generate("Reply with the single word OK.", "ping", language(req))
+    return {"reply": reply.strip()[:200]}
+
+
 @app.get("/auth/callback")
 def callback(req: Request):
     try:
         ai.finish(req.query_params, req.cookies.get("sinan_login"))
-        message = "已完成登入。" if ai.status()["enabled"] else "已登入。使用 AI 需再授權方案用量。"
+        if ai.chatgpt_enabled():
+            ai.configure("chatgpt")
+        message = "已完成登入。" if ai.chatgpt_enabled() else "已登入。使用 AI 需再授權方案用量。"
     except ValueError as error:
         message = str(error) if type(error) is ValueError else "登入未成功，請重新連線。"
     except Exception:

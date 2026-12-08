@@ -14,8 +14,11 @@ ENGLISH = {
     "這次沒有完成授權。": "Authorization was not completed.",
     "應用程式註冊資料不符。": "The app registration does not match.",
     "帳號驗證失敗。": "Account verification failed.",
-    "請先連線 ChatGPT 並授權使用方案額度，或改用匯入筆記。":
-        "Connect an AI provider first, or import notes instead.",
+    "請先在「AI 連線」登入 ChatGPT 或設定 API 金鑰，或改用匯入筆記。":
+        "Sign in with ChatGPT or set an API key under \"AI connection\" first, or import notes instead.",
+    "API 網址須以 http:// 或 https:// 開頭。": "The API URL must start with http:// or https://.",
+    "請填寫模型名稱。": "Enter a model name.",
+    "API 回應錯誤（HTTP {}）：{}": "The API returned an error (HTTP {}): {}",
     "請重新授權 ChatGPT 方案用量。": "Authorize ChatGPT plan usage again.",
     "無法取得可用模型（HTTP {}），請檢查連線。": "Could not list available models (HTTP {}). Check the connection.",
     "此帳號目前沒有可用模型。": "No models are currently available to this account.",
@@ -27,7 +30,7 @@ ENGLISH = {
     # server.py
     "請使用 http://127.0.0.1:8765": "Use http://127.0.0.1:8765",
     "請從本機工作區操作。": "Use the local workspace for this action.",
-    "無法連線至 OpenAI，請檢查網路並重試。": "Could not reach the AI service. Check the network and try again.",
+    "無法連線至 AI 服務，請檢查網路或 API 網址後重試。": "Could not reach the AI service. Check the network or the API URL and try again.",
     "已完成登入。": "Signed in.",
     "已登入。使用 AI 需再授權方案用量。": "Signed in. Authorize plan usage to use AI.",
     "登入未成功，請重新連線。": "Sign-in did not succeed. Please connect again.",

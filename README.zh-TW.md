@@ -4,7 +4,7 @@
 
 論文司南（Sinan，取名自古代指南工具「司南」）幫你記住一個研究主題裡，每篇論文解決什麼問題、方法如何運作，以及前後作之間有什麼關係。圖譜上的節點顯示論文名稱與一句話貢獻。點進一篇，可以展開技術講解、對照原始架構圖，或從頁碼回到 PDF 核對實驗條件。
 
-程式在自己的電腦上運行。你可以匯入慣用 AI 整理的 Markdown，也可以用符合資格的 ChatGPT 帳號，在站內產生筆記與問答。介面語言跟隨瀏覽器：中文瀏覽器開啟繁體中文，其他語言開啟英文。點右上角 **EN / 中文** 可切換，瀏覽器會記住選擇；站內產生的筆記、頁面翻譯與問答也會使用目前介面語言。**Aa** 按鈕可調整字體大小，並分別選擇中文字體（微軟正黑體或標楷體）與英文字體（Times New Roman 或系統字體），瀏覽器會記住設定。
+程式在自己的電腦上運行。你可以匯入慣用 AI 整理的 Markdown，也可以連線 AI 在站內產生筆記與問答：使用符合資格的 ChatGPT 帳號，或填入自己的 OpenAI 相容 API 金鑰（OpenAI、OpenRouter、本機的 Ollama 或 vLLM）。介面語言跟隨瀏覽器：中文瀏覽器開啟繁體中文，其他語言開啟英文。點右上角 **EN / 中文** 可切換，瀏覽器會記住選擇；站內產生的筆記、頁面翻譯與問答也會使用目前介面語言。**Aa** 按鈕可調整字體大小，並分別選擇中文字體（微軟正黑體或標楷體）與英文字體（Times New Roman 或系統字體），瀏覽器會記住設定。
 
 ## 安裝與啟動
 
@@ -37,7 +37,7 @@ bash start.sh --data-dir '/mnt/d/Research Papers/Sinan' --yes --no-browser
 ## 第一次整理論文
 
 1. **匯入 PDF。** 點「匯入論文」，選取原始 PDF 並指定研究主題。網站在本機儲存 PDF，逐頁擷取文字。單純匯入不消耗模型額度。
-2. **選擇筆記來源。** 若使用自己的 AI，點左下角「論文分析 Prompt」，將 Prompt 和論文一起交給 AI，再於匯入視窗貼上 Markdown 或選取 UTF-8 的 `.md` 檔。既有論文可從「分層閱讀 → 匯入或編輯 Markdown」更新。若要網站產生筆記，點「Continue with ChatGPT」並授權使用方案額度，再點「產生分層筆記」。重新產生會替換原有分析正文。固定 Prompt 也可以獨立開啟。[論文分析 Prompt](static/prompt.zh-TW.md)（[英文版](static/prompt.en.md)）
+2. **選擇筆記來源。** 若使用自己的 AI，點左下角「論文分析 Prompt」，將 Prompt 和論文一起交給 AI，再於匯入視窗貼上 Markdown 或選取 UTF-8 的 `.md` 檔。既有論文可從「分層閱讀 → 匯入或編輯 Markdown」更新。若要網站產生筆記，點右上角「連線 AI」，選擇「Continue with ChatGPT」並授權方案額度，或填入 API 網址、金鑰與模型（見下方），再點「產生分層筆記」。重新產生會替換原有分析正文。固定 Prompt 也可以獨立開啟。[論文分析 Prompt](static/prompt.zh-TW.md)（[英文版](static/prompt.en.md)）
 3. **按需要深入閱讀。** 圖譜上的一句話說明依序取自 YAML frontmatter 的 `summary:`、`## 一句話重點`（或 `## One-Sentence Summary`）的第一段文字，或第一個二級標題下的文字。Markdown 二級標題成為可展開的區段，可保留清單、表格、程式碼、Mermaid 圖及 LaTeX 數學式（行內 `$...$` 或 `\(...\)`，獨立 `$$...$$` 或 `\[...\]`）。像 `[p.3]` 的標記可跳到 PDF 實體第 3 頁，第一頁從 1 開始。全文對照可選擇翻譯一頁或續譯剩餘文字頁。
 4. **把架構圖放回講解旁。** 在筆記中單獨寫 `[[fig:2]]`，點「框選 PDF 原圖 2」，核對候選頁或手動換頁。拖曳選取架構圖與圖說並儲存，同一篇論文的相同圖號即可重複使用。點已存的原圖可回到 PDF 頁面。AI 額外繪製的教學流程圖則使用 Mermaid 程式碼區塊。
 5. **比較研究方法。** 進入同一個主題後，可手動建立有方向的連線並寫下原因，或在研究對話選擇目前論文／目前圖譜（最多 12 篇），問「各篇使用哪些 workload 和 baseline？」先查核回答引用的頁面，再套用 AI 的筆記或關係提案。例如 B 採用 A 當 baseline，連線起點是 B、終點是 A。
@@ -60,12 +60,17 @@ AI 分析目前使用 PDF 文字層。掃描文件需要先 OCR；雙欄文章�
 | --- | --- |
 | `<資料目錄>/papers.sqlite3` | PDF、逐頁文字、翻譯、Markdown、個人筆記、原圖與論文關係 |
 | 資料目錄內的 `account.json`、`host.json`、`registration.json` | 登入後可能產生的授權與註冊資料。帳號檔含有憑證，請使用權限適當的個人資料夾。 |
+| `<資料目錄>/provider.json` | 選用的 AI 服務與 API 設定；若存過金鑰，也包含金鑰 |
 | `~/.config/sinan/data-dir` | 上次確認的位置，亦受 `XDG_CONFIG_HOME` 設定影響 |
 | 瀏覽器 | 通知存在本機瀏覽器。當前聊天暫存在分頁，套用過的筆記和關係保存在資料庫。 |
 
 **把論文庫搬到 D 槽：** 先按 Ctrl+C 停止服務，將舊目錄裡的 `papers.sqlite3` 複製到新的空目錄，例如 `D:\SinanData`。若資料庫旁仍有 SQLite journal 或 WAL 相關檔案，請連同資料庫一起保留。重新執行啟動指令，選新位置並確認舊論文和原圖能打開。核對前保留原件。新位置可能需要重新登入。平常備份也採用同一方式。
 
-本機閱讀和 Markdown 匯入無需登入。按下 AI 功能時，才會將對應文字送給 OpenAI；符合資格的請求使用本人授權的 ChatGPT 額度。此版本供單人本機使用。分享原始碼時，只需提供程式與文件，個人資料庫及登入憑證應留在自己的電腦。[OpenAI 整合說明](https://developers.openai.com/siwc/token-sharing-open-source)
+本機閱讀和 Markdown 匯入無需登入。按下 AI 功能時，才會將對應文字送給你在「連線 AI」設定的服務。
+
+**使用自己的 API 金鑰：** 填入 API 網址、金鑰（可留白）與模型名稱，再按「測試連線」。Sinan 會呼叫 OpenAI 相容的 `/chat/completions`。範例：`https://api.openai.com/v1`、`https://openrouter.ai/api/v1`、`http://localhost:11434/v1`（Ollama，不需金鑰）、`http://localhost:8000/v1`（vLLM）。設定存在 `<資料目錄>/provider.json`。沒有存過設定時，伺服器會讀取環境變數 `OPENAI_BASE_URL`、`OPENAI_API_KEY` 與 `SINAN_MODEL`；設定 `SINAN_MODEL` 時預設使用 API。環境變數的值不會寫入檔案。
+
+**使用 ChatGPT 帳號：** 符合資格的請求使用本人授權的 ChatGPT 額度。此版本供單人本機使用。分享原始碼時，只需提供程式與文件，個人資料庫及登入憑證應留在自己的電腦。[OpenAI 整合說明](https://developers.openai.com/siwc/token-sharing-open-source)
 
 ## 常見問題
 

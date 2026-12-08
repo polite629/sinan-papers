@@ -61,8 +61,20 @@ async function openPaper(id, reading=true) {
 async function refresh(id, reading=false) {
   state = await api('/api/state'); await openPaper(id || inTopic()[0]?.id, reading);
 }
+function updateAiButton() {
+  const a=state.account;
+  $('#aiButton').textContent=!a.enabled ? t('connectAi') : a.provider==='api' ? 'AI · '+a.model : (a.email||t('connected'));
+}
+function showAi() {
+  const f=$('#aiForm'),a=state.account;f.reset();f.querySelector('.inlineError')?.remove();
+  f.elements.base_url.value=a.base_url||'https://api.openai.com/v1';f.elements.model.value=a.model||'';
+  f.elements.api_key.placeholder=a.has_key?t('apiKeySaved'):t('apiKeyEmpty');
+  $('#clearKey').hidden=!a.has_key;$('#useChatgpt').hidden=!(a.chatgpt&&a.provider!=='chatgpt');
+  $('#aiStatus').textContent=!a.enabled?t('usingNone'):a.provider==='api'?t('usingApi',{model:a.model,base:a.base_url}):t('usingChatgpt',{email:a.email});
+  if(!$('#aiDialog').open)$('#aiDialog').showModal();
+}
 function render(keepDrafts=false) {
-  $('#connect').textContent=state.account.enabled ? (state.account.email || t('connected')) : 'Continue with ChatGPT';
+  updateAiButton();
   const topics = [...new Set(state.papers.map(p=>p.topic))];
   $('#topics').innerHTML=['',...topics].map(name=>'<button class="'+(name===topic?'picked':'')+'" data-topic="'+esc(name)+'">'+esc(name?topicLabel(name):t('allPapers'))+'</button>').join('');
   $('#existing').innerHTML=topics.map(name=>'<option value="'+esc(name)+'">').join('');
@@ -228,6 +240,12 @@ document.addEventListener('click',async e=>{
   if(btn.id==='mapTab')return selectTab('map');
   if(btn.id==='readerTab')return selectTab('reader');
   if(btn.id==='connect')return run(btn,async()=>{const r=await api('/api/connect',{});location.assign(r.url);});
+  if(btn.id==='aiButton')return showAi();
+  if(btn.id==='useChatgpt'||btn.id==='clearKey')return run(btn,async()=>{
+    const change=btn.id==='useChatgpt'?{active:'chatgpt'}:{active:state.account.provider,clear_key:true};
+    state.account=await api('/api/provider',change);updateAiButton();showAi();note(btn.id==='clearKey'?t('keyCleared'):t('saved'));});
+  if(btn.id==='testAi')return run(btn,async()=>{
+    const r=await api('/api/provider/test',{});$('#aiStatus').textContent=t('aiTestOk',{reply:r.reply});},t('aiTesting'));
   if (btn.id === 'openPrompt') {
     try {
       const res=await fetch(lang==='en'?'/static/prompt.en.md':'/static/prompt.zh-TW.md');
@@ -287,6 +305,11 @@ $('#infoForm').onsubmit=e=>{
     if(doc?.id===id)doc=next;
     render(true);
     $('#infobox').close();note(t('infoSaved'));});
+};
+$('#aiForm').onsubmit=e=>{
+  e.preventDefault();const f=e.target;run(e.submitter,async()=>{
+    state.account=await api('/api/provider',{active:'api',base_url:f.elements.base_url.value,api_key:f.elements.api_key.value,model:f.elements.model.value});
+    updateAiButton();$('#aiDialog').close();note(t('aiSaved',{model:state.account.model}));});
 };
 $('#edgeForm').onsubmit=e=>{
   e.preventDefault();run(e.submitter,async()=>{const form=Object.fromEntries(new FormData(e.target));await api('/api/edges',form);await refresh(doc?.id);$('#edgebox').close();note(t('relationSaved'));});

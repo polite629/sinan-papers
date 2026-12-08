@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sinan · 論文司南</title><link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/style.css"><script src="/static/display.js"></script><script src="/static/vendor/marked.umd.js" defer></script>
 <script src="/static/vendor/purify.min.js" defer></script><script src="/static/vendor/katex/katex.min.js" defer></script><script src="/static/i18n.js" defer></script><script src="/static/app.js" defer></script>
 <script src="/static/reading.js" defer></script></head><body>
-<header><div class="brand"><span class="symbol">◈</span> Sinan <span class="brand-zh">論文司南</span></div><span class="local" data-i18n="workspace">個人研究工作區</span><button id="notices" aria-haspopup="dialog">任務通知</button><button id="displayButton" type="button" aria-haspopup="dialog" aria-controls="displayDialog" data-i18n-aria="displayTitle">Aa</button><button id="lang" type="button">EN</button><button id="connect">Continue with ChatGPT</button></header>
+<header><div class="brand"><span class="symbol">◈</span> Sinan <span class="brand-zh">論文司南</span></div><span class="local" data-i18n="workspace">個人研究工作區</span><button id="notices" aria-haspopup="dialog">任務通知</button><button id="displayButton" type="button" aria-haspopup="dialog" aria-controls="displayDialog" data-i18n-aria="displayTitle">Aa</button><button id="lang" type="button">EN</button><button id="aiButton" type="button" aria-haspopup="dialog" aria-controls="aiDialog" data-i18n="connectAi">連線 AI</button></header>
 <main><aside class="rail"><div class="rail-content"><h2 data-i18n="topics">研究主題</h2><nav id="topics"></nav><button id="import" class="primary" data-i18n="importPaper">＋ 匯入論文</button><div class="rule"></div><h2 data-i18n="paperList">論文清單</h2><div id="papers"></div></div>
 <div class="rail-footer"><button id="openPrompt" type="button" aria-haspopup="dialog" aria-controls="promptDialog" data-i18n="analysisPrompt">論文分析 Prompt</button></div>
 </aside>
@@ -29,6 +29,18 @@
   <p class="font-sample" data-i18n="fontSample">研究方法比較 Research method comparison 0123</p>
   <div class="actions"><button type="button" id="displayReset" data-i18n="reset">恢復預設</button><button type="button" data-close data-i18n="close">關閉</button></div>
 </dialog>
+<dialog id="aiDialog" aria-labelledby="aiTitle"><form id="aiForm"><h2 id="aiTitle" data-i18n="aiTitle">AI 連線</h2>
+  <p id="aiStatus" role="status"></p>
+  <fieldset><legend>ChatGPT</legend><p class="hint" data-i18n="chatgptHelp">以 ChatGPT 帳號登入，使用該帳號已授權的方案額度。</p>
+    <div class="actions"><button type="button" id="connect">Continue with ChatGPT</button><button type="button" id="useChatgpt" data-i18n="useChatgpt" hidden>改用 ChatGPT 帳號</button></div></fieldset>
+  <fieldset><legend data-i18n="apiTitle">API 金鑰（OpenAI 相容）</legend><p class="hint" data-i18n="apiHelp">適用 OpenAI、OpenRouter，或本機的 Ollama、vLLM。金鑰只存在你的資料目錄。</p>
+    <label><span data-i18n="apiBase">API 網址（base URL）</span><input name="base_url" type="url" required placeholder="https://api.openai.com/v1" autocomplete="off"></label>
+    <p class="hint">OpenRouter: https://openrouter.ai/api/v1 · Ollama: http://localhost:11434/v1 · vLLM: http://localhost:8000/v1</p>
+    <label><span data-i18n="apiKey">API 金鑰</span><input name="api_key" type="password" autocomplete="off" spellcheck="false"></label>
+    <label><span data-i18n="apiModel">模型名稱</span><input name="model" required autocomplete="off" spellcheck="false" placeholder="gpt-4.1-mini · llama3.1 · openai/gpt-4o"></label>
+    <div class="actions"><button class="primary" data-i18n="apiSave">儲存並使用 API</button><button type="button" id="clearKey" data-i18n="apiClearKey">清除已存金鑰</button></div></fieldset>
+  <div class="actions"><button type="button" id="testAi" data-i18n="aiTest">測試連線</button><button type="button" data-close data-i18n="close">關閉</button></div>
+</form></dialog>
 <dialog id="noticesDialog" aria-labelledby="noticesTitle"><h2 id="noticesTitle" data-i18n="recentNotices">最近任務通知</h2><div id="noticeList"></div><button data-close data-i18n="close">關閉</button></dialog>
 <dialog id="cropDialog" aria-labelledby="cropTitle"><h2 id="cropTitle" data-i18n="cropTitle">框選 PDF 原圖</h2>
   <label><span data-i18n="pdfPage">PDF 頁面</span><select id="cropPage"></select></label>
