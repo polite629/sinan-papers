@@ -15,7 +15,8 @@ class LauncherTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        # Resolve: on macOS the temporary directory is reached through a symlink.
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.legacy = self.root / "old"
         self.pref = self.root / "profile/data-dir"
         self.drive = self.root / "mounted/Sinan"
@@ -78,7 +79,8 @@ class WindowsLauncherTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        # Resolve: on macOS the temporary directory is reached through a symlink.
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.d_drive = self.root / "D"
         for key, value in (("WINDOWS", True), ("PREFERENCE", self.root / "AppData/sinan/data-dir"),
                            ("LEGACY", self.root / "Local/sinan"), ("WINDOWS_D_LIBRARY", self.d_drive / "SinanData"),
