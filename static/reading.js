@@ -20,6 +20,21 @@ function legacyMarkdown(notes) {
   return Object.entries(sections).filter(([key])=>notes[key]).map(([key,title])=>'## '+title+'\n\n'+notes[key]).join('\n\n');
 }
 
+// Leading YAML front matter is metadata, not part of the reading view. Only simple
+// `key: value` fields are read; indented lines continue the previous value.
+function splitFrontMatter(md){
+  const m=/^\uFEFF?\s*---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(md);
+  if(!m)return {fields:{},body:md};
+  const fields={};let key=null;
+  for(const line of m[1].split(/\r?\n/)){
+    const f=/^([A-Za-z_][\w-]*)[ \t]*:(?:[ \t]+(.*))?$/.exec(line);
+    if(f){key=f[1].toLowerCase();const v=(f[2]||'').trim();fields[key]=/^[|>][+-]?$/.test(v)?'':v;}
+    else if(key&&/^[ \t]/.test(line)&&line.trim())fields[key]=(fields[key]+' '+line.trim()).trim();
+  }
+  for(const [k,v] of Object.entries(fields))if(v.length>1&&v[0]===v.at(-1)&&'"\''.includes(v[0]))fields[k]=v.slice(1,-1);
+  return {fields,body:md.slice(m[0].length)};
+}
+
 // Math is lifted out before Markdown parsing so that `_`, `*`, `\` and `|` inside
 // formulas are not read as emphasis, escapes or table cells. Each formula becomes a
 // private-use placeholder that survives marked and DOMPurify, and is rendered by KaTeX
@@ -114,7 +129,7 @@ function drawMarkdown(container, paper) {
   const renderer = new marked.Renderer();
   renderer.html = token => esc(token.text);
   renderer.image = token => esc(token.text || t('image'));
-  const {text, math} = extractMath(source);
+  const {text, math} = extractMath(splitFrontMatter(source).body);
   const parsed = marked.parse(text,{renderer, gfm:true});
   const fragment = DOMPurify.sanitize(parsed,{RETURN_DOM_FRAGMENT:true,
     ALLOWED_TAGS:['h1','h2','h3','h4','h5','h6','p','blockquote','ul','ol','li','strong','em','del','br','hr','pre','code','table','thead','tbody','tr','th','td','a','input'],

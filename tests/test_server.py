@@ -60,6 +60,19 @@ class ServerTests(unittest.TestCase):
         finally:
             self.client.cookies.clear()
 
+    def test_summary_sources(self):
+        gist = lambda text: server.parse_notes(text).gist  # noqa: E731
+        self.assertEqual(gist("# T\n\n## 一句話重點\n中文重點。\n\n## 其他\nx"), "中文重點。")
+        self.assertEqual(gist("# T\n\n## Background\nfirst\n\n## One-Sentence Summary ##\nEnglish gist."), "English gist.")
+        self.assertEqual(gist("# T\n\n## one sentence summary\n\nlower case works"), "lower case works")
+        self.assertEqual(gist('---\ntitle: T\nsummary: "From front matter."\n---\n## One-Sentence Summary\nignored'),
+                         "From front matter.")
+        self.assertEqual(gist("---\nsummary: >\n  Folded\n  summary.\ntags: [a]\n---\n# T"), "Folded summary.")
+        self.assertEqual(gist("# Title\n\nIntro line\n\n## Method\nUses X."), "Uses X.")
+        self.assertEqual(gist("Just one line."), "Just one line.")
+        self.assertEqual(gist("---\ntitle: only\n---\n\nBody text."), "Body text.")
+        self.assertEqual(gist("---\nnot closed\n# T\n\n## A\nx"), "x")
+
     def test_localize_templates(self):
         from messages import localize
         self.assertEqual(localize("模型請求失敗（HTTP 429），請檢查授權、方案額度與網路。", "en"),

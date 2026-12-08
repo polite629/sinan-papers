@@ -192,10 +192,11 @@ function changeDisplay(change){
   // Redraw so map cards and diagrams pick up the new size and fonts.
   render(true);
 }
-// The first level-one heading of the notes, usually the paper's real title.
+// The notes' front matter title or first level-one heading, usually the paper's real title.
 function noteTitle(){
-  const md=doc?.notes.markdown||'';let fence=false;
-  for(const line of md.split('\n')){
+  const {fields,body}=splitFrontMatter(doc?.notes.markdown||'');let fence=false;
+  if(fields.title)return fields.title;
+  for(const line of body.split('\n')){
     if(/^ {0,3}(```|~~~)/.test(line)){fence=!fence;continue;}
     const m=!fence&&/^ {0,3}# +(.+?)(?: +#+)? *$/.exec(line);
     if(m)return m[1].replace(/[*_`]/g,'').trim();

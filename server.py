@@ -181,19 +181,63 @@ def ingest(pdf: UploadFile = File(...), title: str = Form(""), topic: str = Form
     return {"id": pid}
 
 
+SUMMARY_HEADING = re.compile(r"#{1,6} +(?:一句話重點|one[- ]sentence summary)[ \t]*#*", re.I)
+SUMMARY_KEYS = ("summary", "gist", "tldr")
+
+
+def front_matter(source):
+    """Split off a leading YAML front matter block. Only simple `key: value` fields are read;
+    indented lines continue the previous value, so folded (`>`) and literal (`|`) text works."""
+    lines = source.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}, source
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() in ("---", "...")), None)
+    if end is None:
+        return {}, source
+    fields, key = {}, None
+    for line in lines[1:end]:
+        match = re.match(r"([A-Za-z_][\w-]*)[ \t]*:(?:[ \t]+(.*))?$", line)
+        if match:
+            key, value = match[1].lower(), (match[2] or "").strip()
+            fields[key] = "" if value in ("|", ">", "|-", ">-", "|+", ">+") else value
+        elif key and line[:1] in (" ", "\t") and line.strip():
+            fields[key] = (fields[key] + " " + line.strip()).strip()
+    for name, value in fields.items():
+        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            fields[name] = value[1:-1]
+    return fields, "\n".join(lines[end+1:])
+
+
+def first_text(lines):
+    return next((line.strip() for line in lines if line.strip()
+                 and not line.lstrip().startswith(("#", "```", "~~~", "|", "[[fig:", "---"))), "")
+
+
+def summary_of(source):
+    """The graph label: front matter `summary`, then the One-Sentence Summary section,
+    then the first level-two section, then the first line of text."""
+    fields, body = front_matter(source)
+    for name in SUMMARY_KEYS:
+        if fields.get(name):
+            return fields[name]
+    lines = body.splitlines()
+    for heading in (lambda line: SUMMARY_HEADING.fullmatch(line.strip()),
+                    lambda line: re.match(r"## +\S", line.strip())):
+        start = next((i for i, line in enumerate(lines) if heading(line)), None)
+        if start is not None:
+            text = first_text(lines[start+1:])
+            if text:
+                return text
+    return first_text(lines)
+
+
 def parse_notes(raw):
     source = raw.lstrip("\ufeff").strip()
     if not source.startswith(("{", "```json")):
         if not source:
             return Notes()
         # Keep the whole document; only the graph label is extracted.
-        lines = source.splitlines()
-        heading = next((i for i, line in enumerate(lines)
-                        if re.fullmatch(r"#{1,6} +一句話重點[ \t]*", line.strip())), None)
-        candidates = lines[heading+1:] if heading is not None else lines
-        gist = next((line.strip() for line in candidates if line.strip()
-                     and not line.lstrip().startswith(("#", "```", "|", "[[fig:"))), "")
-        return Notes(gist=gist[:200], markdown=raw)
+        return Notes(gist=summary_of(source)[:200], markdown=raw)
     try:
         data = json.loads(raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip())
         if not isinstance(data, dict) or not any(data.get(k) for k in Notes.model_fields):
