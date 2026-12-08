@@ -57,6 +57,8 @@ bash start.sh --data-dir '/mnt/d/Research Papers/Sinan' --yes --no-browser
 
 ## 第一次整理論文
 
+右上角的 **?** 按鈕會在網站內開啟這份流程的精簡版；論文庫還是空的時候，第一次開啟也會自動顯示一次。
+
 1. **匯入 PDF。** 點「匯入論文」，選取原始 PDF 並指定研究主題。網站在本機儲存 PDF，逐頁擷取文字。單純匯入不消耗模型額度。
 2. **選擇筆記來源。** 若使用自己的 AI，點左下角「論文分析 Prompt」，將 Prompt 和論文一起交給 AI，再於匯入視窗貼上 Markdown 或選取 UTF-8 的 `.md` 檔。既有論文可從「分層閱讀 → 匯入或編輯 Markdown」更新。若要網站產生筆記，點右上角「連線 AI」，選擇「Continue with ChatGPT」並授權方案額度，或填入 API 網址、金鑰與模型（見[連線 AI](#連線-ai)），再點「產生分層筆記」。重新產生會替換原有分析正文。固定 Prompt 也可以獨立開啟。[論文分析 Prompt](static/prompt.zh-TW.md)（[英文版](static/prompt.en.md)）
 3. **按需要深入閱讀。** 圖譜上的一句話說明依序取自 YAML frontmatter 的 `summary:`、`## 一句話重點`（或 `## One-Sentence Summary`）的第一段文字，或第一個二級標題下的文字。Markdown 二級標題成為可展開的區段，可保留清單、表格、程式碼、Mermaid 圖及 LaTeX 數學式（行內 `$...$` 或 `\(...\)`，獨立 `$$...$$` 或 `\[...\]`）。像 `[p.3]` 的標記可跳到 PDF 實體第 3 頁，第一頁從 1 開始。全文對照可選擇翻譯一頁或續譯剩餘文字頁。

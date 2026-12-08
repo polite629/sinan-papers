@@ -89,7 +89,7 @@ function drawGraph(papers) {
   $('#addEdge').disabled=state.papers.length<2;
   if(!papers.length){
     map.style.width='';map.style.height='';
-    map.innerHTML='<div class="empty"><span class="mark">◈</span><strong>'+esc(t('emptyTitle'))+'</strong><p>'+esc(t('emptyBody'))+'</p><button data-import>'+esc(t('importPdf'))+'</button></div>';
+    map.innerHTML='<div class="empty"><span class="mark">◈</span><strong>'+esc(t('emptyTitle'))+'</strong><p>'+esc(t('emptyBody'))+'</p><div class="actions"><button data-import>'+esc(t('importPdf'))+'</button><button data-help>'+esc(t('help'))+'</button></div></div>';
   }else{
     // Lay out each connected component separately. Edges follow source -> target.
     const positions=new Map();let offset=0, width=0;
@@ -254,6 +254,7 @@ document.addEventListener('click',async e=>{
   if(btn.hasAttribute('data-topic')){topic=btn.dataset.topic;await openPaper(inTopic()[0]?.id,false);selectTab('map');return;}
   if(btn.dataset.paper){await openPaper(Number(btn.dataset.paper));return;}
   if(btn.id==='import'||btn.hasAttribute('data-import'))return showImport();
+  if(btn.id==='helpButton'||btn.hasAttribute('data-help'))return showHelp();
   if(btn.id==='notices')return openNotices();
   if(btn.id==='displayButton'){syncDisplayControls();$('#displayDialog').showModal();return;}
   if(btn.id==='fontSmaller'||btn.id==='fontLarger'){
@@ -261,7 +262,7 @@ document.addEventListener('click',async e=>{
     if(i>=0&&i<SCALE_STEPS.length)changeDisplay({scale:SCALE_STEPS[i]});return;
   }
   if(btn.id==='displayReset')return changeDisplay({...DISPLAY_DEFAULTS});
-  if(btn.id==='lang'){setLanguage(lang==='en'?'zh-TW':'en');updateNotices();render(true);return;}
+  if(btn.id==='lang'){setLanguage(lang==='en'?'zh-TW':'en');updateNotices();render(true);if($('#helpDialog').open)showHelp();return;}
   if(btn.dataset.figure)return openCrop(btn.dataset.figure);
   if(btn.id==='mapTab')return selectTab('map');
   if(btn.id==='readerTab')return selectTab('reader');
@@ -411,5 +412,5 @@ for(const handle of document.querySelectorAll('.resizer')){
   sync();
 }
 applyI18n();
-document.addEventListener('DOMContentLoaded',()=>refresh().catch(e=>note(e.message)));
+document.addEventListener('DOMContentLoaded',()=>refresh().then(()=>offerHelp(state.papers)).catch(e=>note(e.message)));
 const message=new URLSearchParams(location.search).get('message');if(message){note(message);window.history.replaceState({},'',location.pathname);}
