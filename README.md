@@ -1,56 +1,86 @@
 # Sinan · 論文司南
 
+[![Tests](https://github.com/polite629/sinan-papers/actions/workflows/ci.yml/badge.svg)](https://github.com/polite629/sinan-papers/actions/workflows/ci.yml) [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+
 [繁體中文](README.zh-TW.md)
 
-Sinan (論文司南, after the ancient Chinese compass) is a personal workspace for reading research papers and tracing how their methods relate. A graph shows each paper's title and one-sentence contribution. Open a paper to read its technical explanation, follow a page reference, or see the original architecture figure next to the paragraph that explains it.
+**A local-first workspace for reading research papers and tracing how their methods relate.** Sinan (論文司南, after the ancient Chinese compass) keeps each paper's one-sentence contribution on a relation map, its notes next to the original figures, and every claim one click away from the PDF page it came from.
 
-The server runs on your own computer. You can import notes from any AI that produces Markdown, or connect an AI for in-app analysis: an eligible ChatGPT account, or your own key for any OpenAI-compatible API (OpenAI, OpenRouter, a local Ollama or vLLM server). The interface follows your browser's language: Chinese browsers open in Traditional Chinese and all others in English. The **中文 / EN** button in the header switches languages, and the choice is remembered. Generated notes, page translations and chat answers follow the interface language. The **Aa** button sets the text size and chooses the English font (Times New Roman or the system font) and the font for Chinese text (Microsoft JhengHei or DFKai-SB); the browser remembers these choices.
+- **Method lineage map.** Each paper is a node labelled with its contribution. Directed relations such as *extends*, *baseline* or *cites* record why two papers connect.
+- **Notes that point back to the source.** `[p.3]` opens that PDF page, `[[fig:2]]` shows the figure you cropped from the PDF, and LaTeX math, tables and Mermaid diagrams render in place.
+- **No account needed.** Give the included prompt and a PDF to any AI, then paste the Markdown it writes. For in-app analysis, translation and questions across papers, connect an OpenAI-compatible API (OpenAI, OpenRouter, Ollama, vLLM) or a ChatGPT account.
+- **Zero lock-in.** Everything lives in one SQLite file on your computer. Export Markdown with the cropped figures as PNG files for Obsidian or Notion, or merge several papers into one file to give another AI the context.
+- **English and Traditional Chinese.** The interface, the prompt and generated notes follow your browser's language; **EN / 中文** switches at any time, and **Aa** sets the text size and the English and Chinese fonts.
 
 ## Quick start
 
-1. Use WSL 2 (for example, Ubuntu) or Linux with Bash, Python 3.10 or newer, and Python's venv module. On Ubuntu, install a missing venv module with `sudo apt install python3-venv`.
-2. Extract the release or clone this repository. In the directory containing `start.sh`, run:
+**Windows, without Python:** download `sinan-windows-x64.zip` from the [latest release](https://github.com/polite629/sinan-papers/releases/latest), extract it and double-click `Sinan\Sinan.exe`. The program is not code-signed, so Windows SmartScreen may show **Windows protected your PC**: choose **More info → Run anyway**.
 
-   ```bash
-   bash start.sh
-   ```
+**Windows, Linux or macOS with Python 3.10 or newer:**
 
-3. The terminal shows the suggested **data directory**, whether it already contains a library, and available space. For a first run on WSL with D: mounted at `/mnt/d`, the suggestion is **`D:\SinanData`**. Press Enter to accept it. To change it, type an absolute path such as `D:\Research Papers\Sinan`, `/mnt/e/Papers`, or `~/papers`, then press Enter again to confirm the displayed choice. Type paths with spaces directly at the prompt, without quotes. Type `q` or press Ctrl+C to cancel.
-4. After confirmation the launcher prepares a private Python environment, installs dependencies if needed and starts the server. The first install needs internet access. Once the server is listening, it tries to open your default browser. You can also open **http://127.0.0.1:8765** manually. Keep the terminal open and press Ctrl+C to stop.
+1. Clone or download this repository.
+2. Start it. On Windows, double-click `start.bat`. On Linux, macOS or WSL 2, run `bash start.sh`.
+3. Press Enter to accept the suggested data directory, or type another one. The first start installs dependencies; then your browser opens **http://127.0.0.1:8765**. Keep the terminal open while you work and press Ctrl+C to stop.
 
-### Native Windows
+<details>
+<summary><b>Data directory, WSL 2 and launch options</b></summary>
 
-Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) (tick **Add python.exe to PATH**), then double-click `start.bat` in the extracted folder. It works like `start.sh`: confirm the data directory (default `D:\SinanData`, or `%USERPROFILE%\SinanData` when there is no D: drive), wait for the first install, and the browser opens. Options are the same, for example `start.bat --data-dir "E:\Papers\Sinan" --yes`. WSL 2 remains supported.
+**Before the first start.** On Windows, install Python from [python.org](https://www.python.org/downloads/) and tick **Add python.exe to PATH**. On Ubuntu or WSL, install a missing venv module with `sudo apt install python3-venv`. The first start needs internet access to install dependencies into a private `.venv`.
 
-### Windows package (no Python needed)
+**Choosing the data directory.** The terminal shows the suggested directory, whether it already holds a library, and the free space. Press Enter to accept it, or type an absolute path and press Enter again to confirm. Type paths with spaces as they are, without quotes. Type `q` or press Ctrl+C to cancel. The defaults are:
 
-Download `sinan-windows-x64.zip` from the [Releases](https://github.com/polite629/sinan-papers/releases) page, extract it, and double-click `Sinan.exe` in the `Sinan` folder. A console window asks for the data directory as above; keep it open while you work. The program is not code-signed, so Windows SmartScreen may show **Windows protected your PC**: choose **More info → Run anyway**, or use `start.bat` with Python instead. To build the package yourself: `pip install -r requirements.txt pyinstaller`, then `pyinstaller sinan.spec`; the result is `dist/Sinan/`.
+| Platform | Suggested directory |
+| --- | --- |
+| Native Windows | `D:\SinanData` when a D: drive exists, otherwise `%USERPROFILE%\SinanData` |
+| WSL 2 | `D:\SinanData` (that is, `/mnt/d/SinanData`) when D: is mounted, otherwise `~/.local/share/sinan` |
+| Linux and macOS | `~/.local/share/sinan` |
 
-### Which directory will it use next time?
+On WSL you can type Windows paths such as `D:\Research Papers\Sinan`; they are translated to `/mnt/d/...`, and the drive must be mounted.
 
-The launcher remembers the confirmed path in `~/.config/sinan/data-dir` (or under `$XDG_CONFIG_HOME`; on native Windows, `%APPDATA%\sinan\data-dir`). Suggestions follow this order: `--data-dir`, `SINAN_DATA`, saved choice, then the platform default. Native Linux and WSL without a mounted D: suggest `~/.local/share/sinan` on a fresh install. A saved or explicitly supplied Windows drive must be mounted before use. You can choose a different directory in the terminal.
+**Which directory next time?** The launcher remembers the confirmed path in `~/.config/sinan/data-dir` (under `$XDG_CONFIG_HOME` if set; `%APPDATA%\sinan\data-dir` on native Windows). The suggestion order is `--data-dir`, the `SINAN_DATA` environment variable, the saved choice, then the platform default. If a library already exists at `~/.local/share/sinan` while another directory is suggested, the launcher prints its location; enter that path to keep reading those papers. Choosing an empty directory starts a separate library.
 
-If a library already exists at `~/.local/share/sinan` while the launcher suggests another directory, it prints that location. Enter that path to keep reading those papers. Choosing an empty directory opens a separate library. For an old custom directory, enter its actual path.
+**Options** (the same for `start.sh` and `start.bat`):
 
 ```bash
-# Suggest a directory but still ask in an interactive terminal
+# Suggest a directory but still ask in the terminal
 bash start.sh --data-dir '/mnt/d/Research Papers/Sinan'
 
 # Start unattended, without opening a browser
 bash start.sh --data-dir '/mnt/d/Research Papers/Sinan' --yes --no-browser
 ```
 
-`--yes` accepts the proposed directory immediately. With no terminal attached, an explicit path also counts as confirmation. Use the fixed loopback address above for both the website and its sign-in callback.
+`--yes` accepts the suggested directory immediately. With no terminal attached, an explicit path also counts as confirmation. Use the fixed address http://127.0.0.1:8765 for both the website and the ChatGPT sign-in callback.
+
+**Building the Windows package yourself:** `pip install -r requirements.txt pyinstaller`, then `pyinstaller sinan.spec`. The result is `dist/Sinan/`. Pushing a `v*` tag builds and publishes it through GitHub Actions.
+
+</details>
 
 ## Read your first paper
 
 1. **Import a PDF.** Choose **Import paper**, select the PDF and assign a research topic. The server stores the original and extracts numbered text pages locally. Importing a PDF makes zero model calls.
-2. **Choose how to create notes.** For your own AI, open **Analysis prompt** at the bottom left; it shows the prompt for the interface language. Copy the prompt, give it to your AI with the paper, then paste its answer or choose a UTF-8 `.md` file in the import dialog. For a paper already in your library, open **Layered reading → Import or edit Markdown**. For in-app generation, open **Connect AI** in the header, then either use **Continue with ChatGPT** and authorize plan usage, or enter an API base URL, key and model (see below), and click **Generate layered notes**. This generates a replacement for the analysis notes. The prompt is also available as a file. [English prompt](static/prompt.en.md) · [Traditional Chinese prompt](static/prompt.zh-TW.md)
+2. **Choose how to create notes.** For your own AI, open **Analysis prompt** at the bottom left; it shows the prompt for the interface language. Copy the prompt, give it to your AI with the paper, then paste its answer or choose a UTF-8 `.md` file in the import dialog. For a paper already in your library, open **Layered reading → Import or edit Markdown**. For in-app generation, open **Connect AI** in the header, then either use **Continue with ChatGPT** and authorize plan usage, or enter an API base URL, key and model (see [Connect an AI](#connect-an-ai)), and click **Generate layered notes**. This generates a replacement for the analysis notes. The prompt is also available as a file. [English prompt](static/prompt.en.md) · [Traditional Chinese prompt](static/prompt.zh-TW.md)
 3. **Read at the level you need.** The graph label is the `summary:` field of YAML front matter if present, otherwise the first text under `## One-Sentence Summary` (or `## 一句話重點`), otherwise the first level-two section. Level-two Markdown headings become expandable sections. Lists, tables, code, Mermaid diagrams and LaTeX math (inline `$...$` or `\(...\)`, display `$$...$$` or `\[...\]`) keep the explanation in reading order. A citation such as `[p.3]` opens physical PDF page 3, counting from 1. To translate the original text, translate one page or resume all untranslated text pages.
 4. **Keep original figures inline.** Put `[[fig:2]]` on its own line. Click the placeholder, check the suggested PDF page and drag over the diagram and caption. Save the selection once to reuse it across the same paper. A click on a saved figure opens the original page. Mermaid code blocks are for explanatory diagrams supplied in the notes.
 5. **Compare papers.** Open a research topic, create a directed relationship with a reason, or ask the assistant “Which workloads and baselines did these papers use?” Select the current paper or a topic of up to 12 papers. Inspect the PDF references before applying a proposed note or graph edge. For example, “B uses A as a baseline” is recorded from B to A.
 6. **Check long tasks.** Leave the page open while translating. You may switch papers while analysis runs. Completion and failure messages include the paper's title. **Notifications** shows the last 25 notifications in the same browser.
 7. **Take your notes elsewhere.** **Export notes** (left column) exports one paper, several, or whole topics. The **notes package (.zip)** holds one Markdown file per paper with front matter, its cropped figures under `figures/` (each `[[fig:2]]` becomes a standard image link), its relations and an `index.md`, so Obsidian or Notion can open it directly; it can also include the original PDFs, in which case `[p.3]` links to the page. **One merged Markdown file** puts the selected papers' notes and the relations among them in a single document for writing related work or for another AI; it can be downloaded or copied.
+
+## Connect an AI
+
+Reading, importing Markdown, cropping figures, relations and export all work without any AI. Model actions (layered notes, page translation, questions) send the relevant text to the AI you choose under **Connect AI** in the header.
+
+**Your own API key (any OpenAI-compatible endpoint).** Enter a base URL, an optional key and a model name, then use **Test connection**. Sinan calls `<base URL>/chat/completions`.
+
+| Service | Base URL | Key |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | required |
+| OpenRouter | `https://openrouter.ai/api/v1` | required |
+| Ollama (local) | `http://localhost:11434/v1` | not needed |
+| vLLM (local) | `http://localhost:8000/v1` | as configured |
+
+The settings, including a saved key, stay in `<data-dir>/provider.json` and the key is never sent back to the browser. Without saved settings the server reads `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `SINAN_MODEL` from its environment (setting `SINAN_MODEL` selects the API by default); environment values are never written to disk.
+
+**ChatGPT account (Sign in with ChatGPT).** **Continue with ChatGPT** opens OpenAI's sign-in page. After you approve, OpenAI redirects to `http://127.0.0.1:8765/auth/callback`; the local server exchanges the code for tokens (OAuth 2.0 with PKCE, ID token verified) and keeps them in `<data-dir>/account.json`. Requests then go to OpenAI's Responses API and use that account's authorized plan allowance. This needs an eligible ChatGPT plan, and it is meant for one person on their own computer: everyone signs in with their own account, and tokens are never shared or hosted for others. Sharing Sinan's source code shares no library or login. See [OpenAI's guide for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source).
 
 ## How it works
 
@@ -70,29 +100,26 @@ The assistant relies on extracted text. Image-only scans need OCR for text analy
 | `<data-dir>/papers.sqlite3` | PDF bytes, source text, translations, Markdown, personal notes, cropped figures and relationships |
 | `<data-dir>/account.json`, `host.json`, `registration.json` | Local sign-in, host and registration records when present. The account file contains authentication tokens. Use a personal folder with appropriate Windows or Linux permissions. |
 | `<data-dir>/provider.json` | The selected AI provider and API settings, including the API key if you saved one |
-| `~/.config/sinan/data-dir` | Saved directory choice, subject to `XDG_CONFIG_HOME` |
+| `~/.config/sinan/data-dir` (`%APPDATA%\sinan\data-dir` on Windows) | Saved directory choice, subject to `XDG_CONFIG_HOME` |
 | Browser | Notification history in local storage. The current chat is transient; applied notes and relationships are persistent. |
 
 **Back up or move a library:** stop the server with Ctrl+C and copy `papers.sqlite3` to a backup or an empty destination. If SQLite journal or WAL sidecars remain, keep the database and its sidecars together. At the next start, select the destination and verify the papers and figures. Keep your original until verification. A new location may require a fresh sign-in. Changing the launch path does not copy existing data.
-
-Opening papers and importing Markdown work without signing in. Model actions send the relevant text to the AI you connected under **Connect AI**.
-
-**Your own API key.** Enter a base URL, an optional key and a model name, then use **Test connection**. Sinan calls the OpenAI-compatible `/chat/completions` endpoint. Examples: `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama, no key needed) and `http://localhost:8000/v1` (vLLM). The settings are saved in `<data-dir>/provider.json`. Without saved settings, the server reads `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `SINAN_MODEL` from its environment; setting `SINAN_MODEL` selects the API by default. Environment values are never written to disk.
-
-**ChatGPT account.** The server uses the connected account's OAuth token and OpenAI's Responses API. Eligible requests use that account's authorized plan allowance. This is a single-user loopback service; anyone distributing it can share the source without distributing their library or login. [OpenAI integration guide](https://developers.openai.com/siwc/token-sharing-open-source)
 
 ## Troubleshooting
 
 - **Empty library after an upgrade:** check the directory printed at startup. Restart and enter the path that contains your previous `papers.sqlite3`.
 - **Drive unavailable or directory unwritable:** mount the intended drive or choose another writable path. A Windows drive path uses the usual WSL mount layout under `/mnt`.
 - **Browser did not open:** use the URL printed after the server starts. If port 8765 is occupied, stop the other instance and try again.
-- **AI is unavailable:** verify authorization, network access and available plan usage. The Markdown import path works independently.
+- **AI is unavailable:** open **Connect AI** and use **Test connection**. For an API, check the base URL, model name and key; the error shows the provider's message. For ChatGPT, check authorization and plan usage. Importing Markdown works without any AI.
+- **Windows SmartScreen blocks `Sinan.exe`:** the package is not code-signed. Choose **More info → Run anyway**, or use `start.bat` with Python.
 
 ## Source map
 
-- `start.sh` and `launcher.py` handle storage selection, environment setup and startup.
-- `server.py` contains the local routes, database operations, analysis and retrieval. `connection.py` handles account authorization and model requests. `figures.py` renders PDF previews and crops.
-- `static/` contains the browser interface, Markdown renderer and reusable prompt. Run the storage-selection tests from the repository root with `python3 -m unittest discover -s tests`. These tests do not need a ChatGPT account.
+- `start.sh`, `start.bat` and `launcher.py` confirm the data directory, prepare the Python environment and start the server.
+- `server.py` holds the local routes, database, analysis and retrieval. `connection.py` talks to the AI (ChatGPT sign-in or an OpenAI-compatible API), `exporter.py` builds the exports, `messages.py` holds the English server messages and `figures.py` renders PDF previews and crops.
+- `static/` contains the browser interface, the Markdown and math renderer and the analysis prompts (`prompt.en.md`, `prompt.zh-TW.md`).
+- `sinan.spec` builds the Windows package; `scripts/smoke_test.py` checks a running build. `.github/workflows/` runs the tests on Linux, macOS and Windows and publishes the package for `v*` tags.
+- Run the tests from the repository root with `python3 -m unittest discover -s tests`. They use a throwaway library and need no AI account.
 
 ## License
 
