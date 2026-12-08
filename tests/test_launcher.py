@@ -1,5 +1,6 @@
 """Storage selection tests. Run: python3 -m unittest discover -s tests"""
 import io
+import os
 import tempfile
 import unittest
 from contextlib import ExitStack, redirect_stdout
@@ -9,6 +10,7 @@ from unittest.mock import patch
 import launcher
 
 
+@unittest.skipIf(os.name == "nt", "WSL and Linux paths cannot be represented on native Windows")
 class LauncherTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()

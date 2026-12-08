@@ -1,0 +1,47 @@
+name: Release
+
+# Pushing a tag such as v0.6 builds the Windows package, checks that it starts and
+# works, and publishes it as sinan-windows-x64.zip on a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Run tests
+        run: python -m unittest discover -s tests
+      - name: Build
+        run: pyinstaller sinan.spec --noconfirm
+      - name: Smoke-test the build
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "sinan-data"
+          $app = Start-Process -FilePath "dist\Sinan\Sinan.exe" -ArgumentList "--data-dir", $data, "--yes", "--no-browser" -PassThru -NoNewWindow
+          try {
+            python scripts/smoke_test.py
+            if ($LASTEXITCODE -ne 0) { throw "Smoke test failed" }
+          } finally {
+            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          }
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item README.md, README.zh-TW.md, LICENSE -Destination dist\Sinan
+          Compress-Archive -Path dist\Sinan -DestinationPath sinan-windows-x64.zip
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sinan-windows-x64.zip
+          generate_release_notes: true

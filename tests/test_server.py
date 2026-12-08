@@ -4,7 +4,8 @@ import os
 import tempfile
 import unittest
 
-DATA = tempfile.TemporaryDirectory()
+# Windows keeps the SQLite file locked until exit, so cleanup may fail there.
+DATA = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["SINAN_DATA"] = DATA.name
 
 from fastapi.testclient import TestClient  # noqa: E402
