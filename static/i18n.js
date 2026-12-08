@@ -80,9 +80,9 @@ const I18N = {
     mdEmpty: 'Import Markdown, or click “Generate layered notes”.', image: 'Image', diagramTitle: 'AI diagram', mermaidSource: 'Mermaid source',
     figureAlt: 'Paper figure {label}', figureSaved: 'Figure {label} · p.{page} · adjust selection', figureSelect: 'Select figure {label} in the PDF',
     diagramError: 'The diagram could not be drawn. Open the Mermaid source below to check its syntax.',
-    displayTitle: 'Text settings', fontSize: 'Text size', smaller: 'Smaller text', larger: 'Larger text', zhFont: 'Chinese font', enFont: 'English font',
+    displayTitle: 'Text settings', fontSize: 'Text size', smaller: 'Smaller text', larger: 'Larger text', zhFont: 'Chinese (CJK) font', enFont: 'English font',
     zhJhenghei: 'Microsoft JhengHei (original)', zhKai: 'DFKai-SB (標楷體)', enSystem: 'System font (original)', reset: 'Reset',
-    fontSample: '研究方法比較 Research method comparison 0123'
+    fontSample: 'Research method comparison 研究方法比較 0123'
   }
 };
 // A saved choice wins; otherwise Chinese browsers get Traditional Chinese and everyone else English.
@@ -113,6 +113,9 @@ function applyI18n(root = document) {
   for (const el of root.querySelectorAll('[data-i18n-alt]')) el.alt = t(el.dataset.i18nAlt);
   for (const el of root.querySelectorAll('[data-i18n-aria]')) { el.setAttribute('aria-label', t(el.dataset.i18nAria)); el.title = t(el.dataset.i18nAria); }
   for (const el of root.querySelectorAll('[data-kind]')) el.textContent = kindLabel(el.dataset.kind);
+  // Show the font that matters most for the interface language first.
+  const zhFont = document.getElementById('zhFont')?.closest('label'), enFont = document.getElementById('enFont')?.closest('label');
+  if (zhFont && enFont) lang === 'en' ? zhFont.before(enFont) : enFont.before(zhFont);
   const toggle = document.getElementById('lang');
   if (toggle) { toggle.textContent = t('langButton'); toggle.setAttribute('aria-label', t('langLabel')); toggle.title = t('langLabel'); }
 }
