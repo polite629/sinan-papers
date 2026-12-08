@@ -119,7 +119,7 @@ function renderReader() {
   const el=$('#reader');
   if(!doc){el.innerHTML='<p>'+esc(t('readerEmpty'))+'</p>';return;}
   const p=doc.pages[pageNo-1], done=doc.pages.filter(x=>x.translation).length, readable=doc.pages.filter(x=>x.original.trim()).length;
-  el.innerHTML='<h2>'+esc(doc.title)+'</h2><div class="readtools"><button id="analyze">'+esc(t('analyze'))+'</button><a target="_blank" rel="noopener" href="/pdf/'+doc.id+'">'+esc(t('openPdf'))+'</a></div>'+
+  el.innerHTML='<h2>'+esc(doc.title)+'</h2><div class="readtools"><button id="analyze">'+esc(t('analyze'))+'</button><button id="editInfo">'+esc(t('editInfo'))+'</button><a target="_blank" rel="noopener" href="/pdf/'+doc.id+'">'+esc(t('openPdf'))+'</a></div>'+
     '<div id="markdownView" class="prose"></div>'+
     '<details class="section"><summary>'+esc(t('editMd'))+'</summary><label>'+esc(t('chooseMdFile'))+'<input type="file" data-md-target="mdSource" accept=".md,.markdown,text/markdown"></label><textarea id="mdSource" aria-label="'+esc(t('mdSource'))+'" rows="10">'+esc(doc.notes.markdown||legacyMarkdown(doc.notes))+'</textarea><button id="saveMarkdown">'+esc(t('saveMd'))+'</button></details>'+
     '<details class="section" open><summary>'+esc(t('personal'))+'</summary><textarea id="personal" rows="3" placeholder="'+esc(t('personalPlaceholder'))+'">'+esc(doc.personal)+'</textarea><button id="savePersonal">'+esc(t('savePersonal'))+'</button></details>'+
@@ -191,6 +191,22 @@ function changeDisplay(change){
   // Redraw so map cards and diagrams pick up the new size and fonts.
   render(true);
 }
+// The first level-one heading of the notes, usually the paper's real title.
+function noteTitle(){
+  const md=doc?.notes.markdown||'';let fence=false;
+  for(const line of md.split('\n')){
+    if(/^ {0,3}(```|~~~)/.test(line)){fence=!fence;continue;}
+    const m=!fence&&/^ {0,3}# +(.+?)(?: +#+)? *$/.exec(line);
+    if(m)return m[1].replace(/[*_`]/g,'').trim();
+  }
+  return '';
+}
+function showInfo(){
+  const f=$('#infoForm'),suggested=noteTitle();f.reset();f.querySelector('.inlineError')?.remove();
+  f.elements.title.value=doc.title;f.elements.topic.value=doc.topic;
+  const b=$('#useNoteTitle');b.dataset.title=suggested;b.textContent=t('useNoteTitle',{title:suggested});
+  $('#titleSuggestion').hidden=!suggested||suggested===doc.title;$('#infobox').showModal();
+}
 function showImport(){const f=$('#uploadForm');f.reset();f.elements.topic.value=topic;$('#upload').showModal();}
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('button');if(!btn)return;
@@ -239,6 +255,8 @@ document.addEventListener('click',async e=>{
   }
   const id=doc?.id;
   if(btn.id==='analyze')return analyzeCurrent();
+  if(btn.id==='editInfo')return showInfo();
+  if(btn.id==='useNoteTitle'){$('#infoForm').elements.title.value=btn.dataset.title;$('#titleSuggestion').hidden=true;return;}
   if(btn.id==='savePersonal'||btn.id==='saveMarkdown')return run(btn,async()=>{
     const change=btn.id==='savePersonal'?{personal:$('#personal').value}:{source:$('#mdSource').value};
     await api('/api/papers/'+id+'/save',{revision:doc.revision,...change});await refresh(id,true);note(t('saved'));});
@@ -256,6 +274,17 @@ if(e.target.id==='zhFont'||e.target.id==='enFont'){changeDisplay({[e.target.id==
 if(e.target.id==='page'){pageNo=Number(e.target.value);renderReader();}if(e.target.id==='scope')resetChat();});
 $('#uploadForm').onsubmit=e=>{
   e.preventDefault();const f=e.target;run(e.submitter,async()=>{const r=await api('/api/import',new FormData(f));topic='';await refresh(r.id,true);$('#upload').close();note(t('imported'));});
+};
+$('#infoForm').onsubmit=e=>{
+  e.preventDefault();const f=e.target,id=doc.id;run(e.submitter,async()=>{
+    await api('/api/papers/'+id+'/save',{revision:doc.revision,title:f.elements.title.value,topic:f.elements.topic.value});
+    const [nextState,next]=await Promise.all([api('/api/state'),api('/api/papers/'+id)]);
+    state=nextState;
+    if(topic&&next.topic!==topic)topic='';
+    // Redraw without reloading the reader, so unsaved Markdown and personal drafts stay.
+    if(doc?.id===id)doc=next;
+    render(true);
+    $('#infobox').close();note(t('infoSaved'));});
 };
 $('#edgeForm').onsubmit=e=>{
   e.preventDefault();run(e.submitter,async()=>{const form=Object.fromEntries(new FormData(e.target));await api('/api/edges',form);await refresh(doc?.id);$('#edgebox').close();note(t('relationSaved'));});

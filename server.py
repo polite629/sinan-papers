@@ -201,17 +201,31 @@ class Change(BaseModel):
     notes: Notes | None = None
     source: str | None = None
     personal: str | None = None
+    title: str | None = None
+    topic: str | None = None
 
 
 @app.post("/api/papers/{pid}/save")
 def edit(pid: int, change: Change):
+    if change.title is not None:
+        change.title = " ".join(change.title.split())
+        if not change.title:
+            raise ValueError("論文名稱不可空白。")
+        if len(change.title) > 300:
+            raise ValueError("論文名稱最多 300 字。")
+    if change.topic is not None:
+        change.topic = " ".join(change.topic.split()) or "未分類"
+        if len(change.topic) > 100:
+            raise ValueError("研究主題最多 100 字。")
     with db() as c:
         doc = paper(c, pid)
         if change.source is not None:
             change.notes = parse_notes(change.source)
-        result = c.execute("UPDATE papers SET personal=?, notes=?, revision=revision+1 WHERE id=? AND revision=?",
+        result = c.execute("UPDATE papers SET personal=?, notes=?, title=?, topic=?, revision=revision+1 WHERE id=? AND revision=?",
                            (doc["personal"] if change.personal is None else change.personal,
                             json.dumps(doc["notes"]) if change.notes is None else change.notes.model_dump_json(),
+                            doc["title"] if change.title is None else change.title,
+                            doc["topic"] if change.topic is None else change.topic,
                             pid, change.revision))
         if not result.rowcount:
             raise HTTPException(409, "筆記已更新，請重新開啟後再試。")
