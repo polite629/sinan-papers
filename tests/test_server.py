@@ -97,6 +97,51 @@ class ServerTests(unittest.TestCase):
         self.assertIn("into English", calls[1][0])
         self.assertEqual(self.client.get(f"/api/papers/{pid}").json()["notes"]["gist"], "ok")
 
+    def test_export_zip_and_markdown(self):
+        import zipfile
+        notes = ("---\nsummary: front\n---\n# Paper: A/B?\n\n## One-Sentence Summary\nGist A [p.2].\n\n"
+                 "[[fig:2]]\n\n[[fig:9]]\n\n```\n[[fig:2]] stays in code\n```\n")
+        a = self.importing(notes, width=210, title="Paper: A/B?", topic="T")
+        b = self.importing("# B\n\n## 一句話重點\nGist B", width=211, title="CON", topic="T")
+        outside = self.importing("x", width=212, title="Outside", topic="Other")
+        self.assertEqual(self.client.post(f"/api/papers/{a}/figures/2", headers=HEADERS,
+                                          json={"page": 1, "box": [0, 0, 0.5, 0.5]}).status_code, 200)
+        self.client.post(f"/api/papers/{a}/save", headers=HEADERS, json={"revision": 0, "personal": "my view"})
+        for src, dst, kind in ((b, a, "延伸方法"), (a, outside, "引用")):
+            self.client.post("/api/edges", headers=HEADERS, json={"src": src, "dst": dst, "kind": kind, "reason": "because"})
+        self.client.cookies.set("sinan_lang", "en")
+        try:
+            response = self.client.post("/api/export", headers=HEADERS,
+                                        json={"ids": [a, b], "format": "zip", "include_pdf": True})
+            merged = self.client.post("/api/export", headers=HEADERS, json={"ids": [a, b], "format": "markdown",
+                                                                               "include_personal": False})
+        finally:
+            self.client.cookies.clear()
+        self.assertEqual(response.headers["content-type"], "application/zip")
+        archive = zipfile.ZipFile(io.BytesIO(response.content))
+        names = set(archive.namelist())
+        self.assertTrue({"index.md", "Paper A B.md", "_CON.md", "figures/Paper A B/fig-2.png",
+                         "pdfs/Paper A B.pdf", "pdfs/_CON.pdf"} <= names, names)
+        text = archive.read("Paper A B.md").decode()
+        self.assertTrue(text.startswith('---\ntitle: "Paper: A/B?"\ntopic: "T"\nsummary: "front"'), text[:80])
+        self.assertEqual(text.count("---\n"), 2, "original front matter replaced")
+        self.assertIn("![Figure 2 · PDF p.1](figures/Paper%20A%20B/fig-2.png)", text)
+        self.assertIn("*Figure 9 (figure not cropped yet)*", text)
+        self.assertIn("[[fig:2]] stays in code", text)
+        self.assertIn("[p.2](pdfs/Paper%20A%20B.pdf#page=2)", text)
+        self.assertIn("## Personal notes\n\nmy view", text)
+        self.assertIn("- ← [CON](_CON.md) · 延伸方法 (extends method): because", text)
+        self.assertIn("- → Outside · 引用 (cites): because", text)
+        index = archive.read("index.md").decode()
+        self.assertIn("- [Paper: A/B?](Paper%20A%20B.md): front", index)
+        body = merged.text
+        self.assertIn("- CON → Paper: A/B? · 延伸方法 (extends method): because", body)
+        self.assertNotIn("Outside", body)
+        self.assertEqual(body.count("# Paper: A/B?"), 1, "duplicate title removed")
+        self.assertIn("*[Figure 2 · PDF p.1]*", body)
+        self.assertNotIn("my view", body)
+        self.assertEqual(self.client.post("/api/export", headers=HEADERS, json={"ids": [9999], "format": "zip"}).status_code, 404)
+
     def test_localize_templates(self):
         from messages import localize
         self.assertEqual(localize("模型請求失敗（HTTP 429），請檢查授權、方案額度與網路。", "en"),

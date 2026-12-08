@@ -2,7 +2,7 @@
 <script src="/static/vendor/purify.min.js" defer></script><script src="/static/vendor/katex/katex.min.js" defer></script><script src="/static/i18n.js" defer></script><script src="/static/app.js" defer></script>
 <script src="/static/reading.js" defer></script></head><body>
 <header><div class="brand"><span class="symbol">◈</span> Sinan <span class="brand-zh">論文司南</span></div><span class="local" data-i18n="workspace">個人研究工作區</span><button id="notices" aria-haspopup="dialog">任務通知</button><button id="displayButton" type="button" aria-haspopup="dialog" aria-controls="displayDialog" data-i18n-aria="displayTitle">Aa</button><button id="lang" type="button">EN</button><button id="aiButton" type="button" aria-haspopup="dialog" aria-controls="aiDialog" data-i18n="connectAi">連線 AI</button></header>
-<main><aside class="rail"><div class="rail-content"><h2 data-i18n="topics">研究主題</h2><nav id="topics"></nav><button id="import" class="primary" data-i18n="importPaper">＋ 匯入論文</button><div class="rule"></div><h2 data-i18n="paperList">論文清單</h2><div id="papers"></div></div>
+<main><aside class="rail"><div class="rail-content"><h2 data-i18n="topics">研究主題</h2><nav id="topics"></nav><button id="import" class="primary" data-i18n="importPaper">＋ 匯入論文</button><button id="exportButton" type="button" class="wide" aria-haspopup="dialog" aria-controls="exportDialog" data-i18n="exportNotes">匯出筆記</button><div class="rule"></div><h2 data-i18n="paperList">論文清單</h2><div id="papers"></div></div>
 <div class="rail-footer"><button id="openPrompt" type="button" aria-haspopup="dialog" aria-controls="promptDialog" data-i18n="analysisPrompt">論文分析 Prompt</button></div>
 </aside>
 <section class="desk"><div class="head"><div><small>RESEARCH COMPASS</small><h1 id="headline">全部論文</h1></div><span id="stats"></span></div>
@@ -40,6 +40,17 @@
     <label><span data-i18n="apiModel">模型名稱</span><input name="model" required autocomplete="off" spellcheck="false" placeholder="gpt-4.1-mini · llama3.1 · openai/gpt-4o"></label>
     <div class="actions"><button class="primary" data-i18n="apiSave">儲存並使用 API</button><button type="button" id="clearKey" data-i18n="apiClearKey">清除已存金鑰</button></div></fieldset>
   <div class="actions"><button type="button" id="testAi" data-i18n="aiTest">測試連線</button><button type="button" data-close data-i18n="close">關閉</button></div>
+</form></dialog>
+<dialog id="exportDialog" aria-labelledby="exportTitle"><form id="exportForm"><h2 id="exportTitle" data-i18n="exportNotes">匯出筆記</h2>
+  <div class="export-head"><span data-i18n="exportPick">選擇論文</span><button type="button" id="exportAll" data-i18n="selectAll">全選</button><button type="button" id="exportNone" data-i18n="selectNone">全不選</button></div>
+  <div id="exportList" class="export-list"></div>
+  <fieldset><legend data-i18n="exportFormat">格式</legend>
+    <label class="choice"><input type="radio" name="format" value="zip" checked><span data-i18n="formatZip">筆記包（.zip）</span></label>
+    <label class="choice"><input type="radio" name="format" value="markdown"><span data-i18n="formatMerged">合併為單一 Markdown</span></label></fieldset>
+  <label class="choice"><input type="checkbox" name="include_personal" checked><span data-i18n="includePersonal">包含個人筆記</span></label>
+  <label class="choice" id="pdfChoice"><input type="checkbox" name="include_pdf"><span data-i18n="includePdf">附上原始 PDF</span></label>
+  <p id="exportCount" class="hint" role="status"></p>
+  <div class="actions"><button class="primary" data-i18n="download">下載</button><button type="button" id="copyExport" data-i18n="copyMerged" hidden>複製到剪貼簿</button><button type="button" data-close data-i18n="close">關閉</button></div>
 </form></dialog>
 <dialog id="noticesDialog" aria-labelledby="noticesTitle"><h2 id="noticesTitle" data-i18n="recentNotices">最近任務通知</h2><div id="noticeList"></div><button data-close data-i18n="close">關閉</button></dialog>
 <dialog id="cropDialog" aria-labelledby="cropTitle"><h2 id="cropTitle" data-i18n="cropTitle">框選 PDF 原圖</h2>

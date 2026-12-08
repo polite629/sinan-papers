@@ -221,6 +221,32 @@ function showInfo(){
   const b=$('#useNoteTitle');b.dataset.title=suggested;b.textContent=t('useNoteTitle',{title:suggested});
   $('#titleSuggestion').hidden=!suggested||suggested===doc.title;$('#infobox').showModal();
 }
+// Export: pick papers (grouped by topic) and download a .zip or one merged Markdown file.
+function showExport(){
+  $('#exportForm').querySelector('.inlineError')?.remove();
+  const chosen=new Set(topic?inTopic().map(p=>p.id):doc?[doc.id]:state.papers.map(p=>p.id));
+  const topics=[...new Set(state.papers.map(p=>p.topic))];
+  $('#exportList').innerHTML=topics.map(name=>'<div class="export-topic"><label class="choice"><input type="checkbox" data-topic-all="'+esc(name)+'"><b>'+esc(topicLabel(name))+'</b></label>'+
+    state.papers.filter(p=>p.topic===name).map(p=>'<label class="choice paper"><input type="checkbox" name="paper" value="'+p.id+'"'+(chosen.has(p.id)?' checked':'')+'><span>'+esc(p.title)+'</span></label>').join('')+'</div>').join('');
+  syncExport();$('#exportDialog').showModal();
+}
+const exportIds=()=>[...$('#exportList').querySelectorAll('input[name=paper]:checked')].map(i=>Number(i.value));
+function syncExport(){
+  for(const box of $('#exportList').querySelectorAll('[data-topic-all]')){
+    const items=[...box.closest('.export-topic').querySelectorAll('input[name=paper]')],n=items.filter(i=>i.checked).length;
+    box.checked=n===items.length;box.indeterminate=n>0&&n<items.length;
+  }
+  const f=$('#exportForm'),merged=f.elements.format.value==='markdown',n=exportIds().length;
+  $('#pdfChoice').hidden=merged;$('#copyExport').hidden=!merged;$('#exportCount').textContent=t('exportCount',{n});
+  f.querySelector('button.primary').disabled=!n;$('#copyExport').disabled=!n;
+}
+async function fetchExport(){
+  const f=$('#exportForm');
+  const res=await fetch('/api/export',{method:'POST',headers:{'X-Sinan':'1','Content-Type':'application/json'},body:JSON.stringify({
+    ids:exportIds(),format:f.elements.format.value,include_pdf:f.elements.include_pdf.checked,include_personal:f.elements.include_personal.checked})});
+  if(!res.ok){let message=t('badData');try{const d=await res.json();if(typeof d.detail==='string')message=d.detail;}catch{}throw Error(message);}
+  return res;
+}
 function showImport(){const f=$('#uploadForm');f.reset();f.elements.topic.value=topic;$('#upload').showModal();}
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('button');if(!btn)return;
@@ -241,6 +267,15 @@ document.addEventListener('click',async e=>{
   if(btn.id==='readerTab')return selectTab('reader');
   if(btn.id==='connect')return run(btn,async()=>{const r=await api('/api/connect',{});location.assign(r.url);});
   if(btn.id==='aiButton')return showAi();
+  if(btn.id==='exportButton')return showExport();
+  if(btn.id==='exportAll'||btn.id==='exportNone'){
+    for(const box of $('#exportList').querySelectorAll('input[name=paper]'))box.checked=btn.id==='exportAll';
+    return syncExport();
+  }
+  if(btn.id==='copyExport')return run(btn,async()=>{
+    const text=await(await fetchExport()).text();
+    try{await navigator.clipboard.writeText(text);}catch{throw Error(t('clipboardFailed'));}
+    note(t('copiedMerged'));});
   if(btn.id==='useChatgpt'||btn.id==='clearKey')return run(btn,async()=>{
     const change=btn.id==='useChatgpt'?{active:'chatgpt'}:{active:state.account.provider,clear_key:true};
     state.account=await api('/api/provider',change);updateAiButton();showAi();note(btn.id==='clearKey'?t('keyCleared'):t('saved'));});
@@ -283,6 +318,11 @@ document.addEventListener('click',async e=>{
   if(btn.id==='translate'||btn.id==='translateAll')return translate(btn.id==='translateAll',btn);
 });
 document.addEventListener('change',async e=>{
+  if(e.target.closest('#exportForm')){
+    if(e.target.dataset.topicAll!==undefined)
+      for(const box of e.target.closest('.export-topic').querySelectorAll('input[name=paper]'))box.checked=e.target.checked;
+    return syncExport();
+  }
   if(e.target.dataset.mdTarget){
     const file=e.target.files[0],field=document.getElementById(e.target.dataset.mdTarget);
     if(file && field){
@@ -305,6 +345,13 @@ $('#infoForm').onsubmit=e=>{
     if(doc?.id===id)doc=next;
     render(true);
     $('#infobox').close();note(t('infoSaved'));});
+};
+$('#exportForm').onsubmit=e=>{
+  e.preventDefault();run(e.submitter,async()=>{
+    const n=exportIds().length,res=await fetchExport(),blob=await res.blob();
+    const name=/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition')||'')?.[1]||'sinan-export';
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),10000);note(t('exported',{n}));});
 };
 $('#aiForm').onsubmit=e=>{
   e.preventDefault();const f=e.target;run(e.submitter,async()=>{

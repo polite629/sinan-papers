@@ -9,6 +9,7 @@ import subprocess
 import sys
 import sqlite3
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlencode
@@ -23,6 +24,7 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 import connection as ai
+import exporter
 from figures import render_png
 from messages import language, localize
 
@@ -449,6 +451,38 @@ def edge(e: Edge):
                      ON CONFLICT(src,dst,kind) DO UPDATE SET reason=excluded.reason""",
                   (e.src, e.dst, e.kind, e.reason))
     return {"ok": True}
+
+
+class ExportRequest(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    format: Literal["zip", "markdown"]
+    include_pdf: bool = False
+    include_personal: bool = True
+
+
+@app.post("/api/export")
+def export(x: ExportRequest, req: Request):
+    lang, ids = language(req), list(dict.fromkeys(x.ids))
+    marks = ",".join("?" * len(ids))
+    with db() as c:
+        papers = [paper(c, pid) for pid in ids]
+        if x.include_pdf and x.format == "zip":
+            for doc in papers:
+                doc["pdf"] = c.execute("SELECT pdf FROM papers WHERE id=?", (doc["id"],)).fetchone()[0]
+        figures = {}
+        for r in c.execute(f"SELECT paper,label,page,image FROM figures WHERE paper IN ({marks})", ids):
+            figures.setdefault(r["paper"], {})[r["label"]] = (r["page"], r["image"])
+        edges = [dict(r) for r in c.execute(f"SELECT src,dst,kind,reason FROM edges WHERE src IN ({marks}) OR dst IN ({marks})",
+                                            ids + ids)]
+        titles = {r["id"]: r["title"] for r in c.execute("SELECT id,title FROM papers")}
+    stamp = date.today().isoformat()
+    if x.format == "markdown":
+        text = exporter.build_markdown(papers, figures, edges, lang, x.include_personal)
+        return Response(text, media_type="text/markdown; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="sinan-context-{stamp}.md"'})
+    data = exporter.build_zip(papers, figures, edges, lang, x.include_pdf, x.include_personal, titles)
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="sinan-notes-{stamp}.zip"'})
 
 
 class Question(BaseModel):
