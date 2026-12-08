@@ -18,9 +18,13 @@
 3. 終端機會顯示**建議資料目錄、是否已有論文庫、磁碟可用空間**。第一次在 WSL 啟動，且 D 槽已掛載在 `/mnt/d` 時，預設為 **`D:\SinanData`**。直接按 Enter 接受。想更換路徑，可輸入 `D:\研究資料\Sinan`、`/mnt/e/Papers` 或 `~/papers`。確認畫面顯示新位置後，再按 Enter 啟動。在互動提示輸入有空格的路徑時無須加引號。輸入 `q` 或按 Ctrl+C 可取消。
 4. 確認後，程式會建立 Python 虛擬環境，按需要安裝套件並啟動服務；首次安裝需要網路。服務開始監聽後會嘗試開啟預設瀏覽器，亦可手動開啟 **http://127.0.0.1:8765**。使用期間保留終端機，結束時按 Ctrl+C。
 
+### 原生 Windows
+
+從 [python.org](https://www.python.org/downloads/) 安裝 Python 3.10 以上（勾選 **Add python.exe to PATH**），再雙擊解壓縮資料夾裡的 `start.bat`。流程與 `start.sh` 相同：確認資料目錄（有 D 槽時預設 `D:\SinanData`，否則為 `%USERPROFILE%\SinanData`），等待首次安裝完成後會自動開啟瀏覽器。參數用法相同，例如 `start.bat --data-dir "E:\Papers\Sinan" --yes`。WSL 2 仍可繼續使用。
+
 ### 下次會開啟哪個資料夾？
 
-程式會將確認過的路徑記在 `~/.config/sinan/data-dir`（設定 `XDG_CONFIG_HOME` 時使用該位置）。建議順序依次為 `--data-dir`、環境變數 `SINAN_DATA`、上次選擇、平台預設。原生 Linux 或首次啟動時沒有掛載 D 槽的 WSL，會建議 `~/.local/share/sinan`。若已記住的 Windows 磁碟暫時沒有掛載，終端機會提示你掛載或改選目錄。
+程式會將確認過的路徑記在 `~/.config/sinan/data-dir`（設定 `XDG_CONFIG_HOME` 時使用該位置；原生 Windows 為 `%APPDATA%\sinan\data-dir`）。建議順序依次為 `--data-dir`、環境變數 `SINAN_DATA`、上次選擇、平台預設。原生 Linux 或首次啟動時沒有掛載 D 槽的 WSL，會建議 `~/.local/share/sinan`。若已記住的 Windows 磁碟暫時沒有掛載，終端機會提示你掛載或改選目錄。
 
 若 `~/.local/share/sinan` 裡已有論文庫，而啟動流程建議的是其他位置，終端機會列出這個路徑。想接著讀那裡的論文，輸入該路徑即可。若以前用過自訂資料夾，直接輸入原位置。選擇空目錄會建立另一個論文庫。
 

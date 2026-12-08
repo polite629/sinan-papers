@@ -18,9 +18,13 @@ The server runs on your own computer. You can import notes from any AI that prod
 3. The terminal shows the suggested **data directory**, whether it already contains a library, and available space. For a first run on WSL with D: mounted at `/mnt/d`, the suggestion is **`D:\SinanData`**. Press Enter to accept it. To change it, type an absolute path such as `D:\Research Papers\Sinan`, `/mnt/e/Papers`, or `~/papers`, then press Enter again to confirm the displayed choice. Type paths with spaces directly at the prompt, without quotes. Type `q` or press Ctrl+C to cancel.
 4. After confirmation the launcher prepares a private Python environment, installs dependencies if needed and starts the server. The first install needs internet access. Once the server is listening, it tries to open your default browser. You can also open **http://127.0.0.1:8765** manually. Keep the terminal open and press Ctrl+C to stop.
 
+### Native Windows
+
+Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) (tick **Add python.exe to PATH**), then double-click `start.bat` in the extracted folder. It works like `start.sh`: confirm the data directory (default `D:\SinanData`, or `%USERPROFILE%\SinanData` when there is no D: drive), wait for the first install, and the browser opens. Options are the same, for example `start.bat --data-dir "E:\Papers\Sinan" --yes`. WSL 2 remains supported.
+
 ### Which directory will it use next time?
 
-The launcher remembers the confirmed path in `~/.config/sinan/data-dir` (or under `$XDG_CONFIG_HOME`). Suggestions follow this order: `--data-dir`, `SINAN_DATA`, saved choice, then the platform default. Native Linux and WSL without a mounted D: suggest `~/.local/share/sinan` on a fresh install. A saved or explicitly supplied Windows drive must be mounted before use. You can choose a different directory in the terminal.
+The launcher remembers the confirmed path in `~/.config/sinan/data-dir` (or under `$XDG_CONFIG_HOME`; on native Windows, `%APPDATA%\sinan\data-dir`). Suggestions follow this order: `--data-dir`, `SINAN_DATA`, saved choice, then the platform default. Native Linux and WSL without a mounted D: suggest `~/.local/share/sinan` on a fresh install. A saved or explicitly supplied Windows drive must be mounted before use. You can choose a different directory in the terminal.
 
 If a library already exists at `~/.local/share/sinan` while the launcher suggests another directory, it prints that location. Enter that path to keep reading those papers. Choosing an empty directory opens a separate library. For an old custom directory, enter its actual path.
 
