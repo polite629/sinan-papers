@@ -16,7 +16,9 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 
-ROOT = Path(os.environ.get("SINAN_DATA", Path.home() / ".local/share/sinan"))
+DEFAULT_ROOT = (Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "sinan" if os.name == "nt"
+                else Path.home() / ".local/share/sinan")
+ROOT = Path(os.environ.get("SINAN_DATA") or DEFAULT_ROOT)
 ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
 ORIGIN = "http://127.0.0.1:8765"
 CALLBACK = ORIGIN + "/auth/callback"

@@ -10,9 +10,29 @@ import tempfile
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent
-LEGACY = Path.home() / ".local/share/sinan"
-PREFERENCE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "sinan/data-dir"
+WINDOWS = os.name == "nt"
+# A packaged build (PyInstaller) runs the server in-process instead of from a venv.
+FROZEN = getattr(sys, "frozen", False)
+
+
+def config_home():
+    if WINDOWS:
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData/Roaming")
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def default_library():
+    """Where the server keeps its data when started without the launcher."""
+    if WINDOWS:
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "sinan"
+    return Path.home() / ".local/share/sinan"
+
+
+LEGACY = default_library()
+PREFERENCE = config_home() / "sinan/data-dir"
 D_LIBRARY = Path("/mnt/d/SinanData")
+WINDOWS_D_LIBRARY = Path("D:/SinanData")
+WINDOWS_HOME_LIBRARY = Path.home() / "SinanData"
 
 
 def on_wsl():
@@ -26,9 +46,13 @@ def default_directory(override):
         saved = PREFERENCE.read_text(encoding="utf-8").strip()
         if saved:
             return saved, "last confirmed directory"
+    if WINDOWS:
+        if WINDOWS_D_LIBRARY.parent.is_dir():
+            return str(WINDOWS_D_LIBRARY), r"Windows default · D:\SinanData"
+        return str(WINDOWS_HOME_LIBRARY), r"Windows default · %USERPROFILE%\SinanData (no D: drive)"
     if on_wsl() and D_LIBRARY.parent.is_mount():
         return str(D_LIBRARY), r"WSL default · D:\SinanData"
-    reason = "D: is not mounted; Linux directory suggested" if on_wsl() else "Linux default"
+    reason = "D: is not mounted; Linux directory suggested" if on_wsl() else "default"
     return str(LEGACY), reason
 
 
@@ -36,6 +60,11 @@ def normalize(value):
     if not value or any(ord(c) < 32 for c in value):
         raise ValueError("Enter an absolute directory path.")
     drive = re.fullmatch(r"([a-zA-Z]):[\\/](.*)", value)
+    if WINDOWS:
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            raise ValueError(r"Use an absolute path, such as D:\SinanData or C:\Users\you\SinanData.")
+        return path.resolve()
     if drive:
         if not on_wsl():
             raise ValueError("On Linux, enter an absolute Linux path.")
@@ -110,6 +139,10 @@ def choose(override, unattended):
         return path
 
 
+def venv_python():
+    return PROJECT / (".venv/Scripts/python.exe" if WINDOWS else ".venv/bin/python")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Confirm the Sinan data directory and launch the local website.")
     parser.add_argument("--data-dir", metavar="PATH", help="suggest this directory instead of the saved choice")
@@ -122,7 +155,12 @@ def main():
     unattended = args.yes or (not sys.stdin.isatty() and bool(override))
     path = choose(override, unattended)
     print(f"Library: {path / 'papers.sqlite3'}", flush=True)
-    python = PROJECT / ".venv/bin/python"
+    if FROZEN:
+        os.environ["SINAN_DATA"] = str(path)
+        import server
+        server.run(open_browser=not args.no_browser)
+        return
+    python = venv_python()
     if not python.is_file():
         subprocess.run([sys.executable, "-m", "venv", str(PROJECT / ".venv")], check=True)
     requirements = PROJECT / "requirements.txt"
@@ -133,7 +171,14 @@ def main():
     cmd = [str(python), str(PROJECT / "server.py")]
     if not args.no_browser:
         cmd.append("--open-browser")
-    os.execve(python, cmd, {**os.environ, "SINAN_DATA": str(path)})
+    env = {**os.environ, "SINAN_DATA": str(path)}
+    if WINDOWS:
+        # Windows has no exec: run the server as a child and pass on its exit code.
+        try:
+            sys.exit(subprocess.run(cmd, env=env).returncode)
+        except KeyboardInterrupt:
+            sys.exit(0)
+    os.execve(python, cmd, env)
 
 
 if __name__ == "__main__":

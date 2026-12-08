@@ -68,3 +68,68 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "is a file"):
             launcher.choose(str(regular_file), True)
         self.assertFalse(self.pref.exists())
+
+
+class WindowsLauncherTests(unittest.TestCase):
+    """Native Windows behaviour, simulated on any OS by patching the platform checks."""
+
+    def setUp(self):
+        self.stack = ExitStack()
+        self.addCleanup(self.stack.close)
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.d_drive = self.root / "D"
+        for key, value in (("WINDOWS", True), ("PREFERENCE", self.root / "AppData/sinan/data-dir"),
+                           ("LEGACY", self.root / "Local/sinan"), ("WINDOWS_D_LIBRARY", self.d_drive / "SinanData"),
+                           ("WINDOWS_HOME_LIBRARY", self.root / "home/SinanData"), ("on_wsl", lambda: False)):
+            self.stack.enter_context(patch.object(launcher, key, value))
+        self.stack.enter_context(redirect_stdout(io.StringIO()))
+
+    def test_default_prefers_d_drive_then_profile(self):
+        self.assertEqual(launcher.default_directory(None)[0], str(self.root / "home/SinanData"))
+        self.d_drive.mkdir()
+        path, reason = launcher.default_directory(None)
+        self.assertEqual(path, str(self.d_drive / "SinanData"))
+        self.assertIn(r"D:\SinanData", reason)
+
+    def test_config_and_venv_locations(self):
+        with patch.dict("os.environ", {"APPDATA": str(self.root / "Roaming")}):
+            self.assertEqual(launcher.config_home(), self.root / "Roaming")
+        self.assertEqual(launcher.venv_python(), launcher.PROJECT / ".venv/Scripts/python.exe")
+
+    def test_relative_path_rejected(self):
+        with self.assertRaisesRegex(ValueError, "absolute path"):
+            launcher.normalize(r"papers\sinan")
+        self.assertEqual(launcher.normalize(str(self.root / "lib")), (self.root / "lib").resolve())
+
+    def run_main(self, *argv):
+        with patch.object(launcher.sys, "argv", ["launcher.py", *argv]):
+            launcher.main()
+
+    def test_runs_server_as_child_process(self):
+        library = self.root / "lib"
+        python = self.root / "project/.venv/Scripts/python.exe"
+        python.parent.mkdir(parents=True)
+        python.write_text("")
+        (self.root / "project/requirements.txt").write_text("x\n")
+        (self.root / "project/.venv/sinan-requirements.txt").write_text("x\n")
+        run = self.stack.enter_context(patch.object(launcher.subprocess, "run",
+                                                    return_value=launcher.subprocess.CompletedProcess([], 3)))
+        self.stack.enter_context(patch.object(launcher, "PROJECT", self.root / "project"))
+        self.stack.enter_context(patch.object(launcher, "choose", return_value=library))
+        with self.assertRaises(SystemExit) as stop:
+            self.run_main("--yes")
+        self.assertEqual(stop.exception.code, 3)
+        cmd, env = run.call_args.args[0], run.call_args.kwargs["env"]
+        self.assertEqual(cmd, [str(python), str(self.root / "project/server.py"), "--open-browser"])
+        self.assertEqual(env["SINAN_DATA"], str(library))
+
+    def test_packaged_build_runs_server_in_process(self):
+        calls = []
+        fake_server = type("FakeServer", (), {"run": staticmethod(lambda open_browser: calls.append(open_browser))})
+        self.stack.enter_context(patch.object(launcher, "FROZEN", True))
+        self.stack.enter_context(patch.object(launcher, "choose", return_value=self.root / "lib"))
+        self.stack.enter_context(patch.dict("sys.modules", {"server": fake_server}))
+        self.stack.enter_context(patch.dict("os.environ", {}))
+        self.run_main("--yes", "--no-browser")
+        self.assertEqual(calls, [False])
+        self.assertEqual(launcher.os.environ["SINAN_DATA"], str(self.root / "lib"))

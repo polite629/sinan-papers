@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import sqlite3
+import webbrowser
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -544,15 +545,21 @@ def ask(q: Question, req: Request):
 
 
 class LocalServer(uvicorn.Server):
+    open_browser = False
+
     async def startup(self, sockets=None):
         await super().startup(sockets=sockets)
         if not self.started:
             return
         print(f"Sinan · 論文司南 is ready at {ai.ORIGIN}", flush=True)
-        if "--open-browser" not in sys.argv:
+        if not self.open_browser:
             return
-        # In WSL, hand the loopback URL to the default Windows browser.
+        # Windows and macOS have a default browser; WSL hands the URL to the Windows browser.
         from launcher import on_wsl
+        if sys.platform in ("win32", "darwin"):
+            if not webbrowser.open(ai.ORIGIN):
+                print("Could not open a browser. Open the URL above manually.", flush=True)
+            return
         if on_wsl() and shutil.which("powershell.exe"):
             command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", f"Start-Process '{ai.ORIGIN}'"]
         elif shutil.which("xdg-open") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
@@ -566,6 +573,12 @@ class LocalServer(uvicorn.Server):
             print("Could not open a browser. Open the URL above manually.", flush=True)
 
 
-if __name__ == "__main__":
+def run(open_browser=False):
     os.umask(0o077)
-    LocalServer(uvicorn.Config(app, host="127.0.0.1", port=8765, access_log=False)).run()
+    server = LocalServer(uvicorn.Config(app, host="127.0.0.1", port=8765, access_log=False))
+    server.open_browser = open_browser
+    server.run()
+
+
+if __name__ == "__main__":
+    run(open_browser="--open-browser" in sys.argv)
