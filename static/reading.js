@@ -124,6 +124,9 @@ function drawMarkdown(container, paper) {
     a.target='_blank';a.rel='noopener noreferrer';
   }
   renderMath(fragment,math);
+  // The reader already shows the paper title, so drop a leading heading that repeats it.
+  const lead=fragment.firstElementChild, plain=s=>s.replace(/\s+/g,' ').trim().toLowerCase();
+  if(lead?.nodeName==='H1'&&plain(lead.textContent)===plain(paper.title))lead.remove();
   const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT), nodes=[];
   while(walker.nextNode())nodes.push(walker.currentNode);
   for(const node of nodes){
