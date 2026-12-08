@@ -22,6 +22,10 @@
 
 從 [python.org](https://www.python.org/downloads/) 安裝 Python 3.10 以上（勾選 **Add python.exe to PATH**），再雙擊解壓縮資料夾裡的 `start.bat`。流程與 `start.sh` 相同：確認資料目錄（有 D 槽時預設 `D:\SinanData`，否則為 `%USERPROFILE%\SinanData`），等待首次安裝完成後會自動開啟瀏覽器。參數用法相同，例如 `start.bat --data-dir "E:\Papers\Sinan" --yes`。WSL 2 仍可繼續使用。
 
+### Windows 免安裝版（不需 Python）
+
+從 [Releases](https://github.com/polite629/sinan-papers/releases) 下載 `sinan-windows-x64.zip`，解壓縮後雙擊 `Sinan` 資料夾裡的 `Sinan.exe`。主控台視窗會像上面一樣詢問資料目錄，使用期間請保持開啟。程式沒有數位簽章，Windows SmartScreen 可能顯示「**Windows 已保護您的電腦**」：點「**其他資訊 → 仍要執行**」，或改用安裝 Python 後的 `start.bat`。若要自行打包：`pip install -r requirements.txt pyinstaller`，再執行 `pyinstaller sinan.spec`，結果在 `dist/Sinan/`。
+
 ### 下次會開啟哪個資料夾？
 
 程式會將確認過的路徑記在 `~/.config/sinan/data-dir`（設定 `XDG_CONFIG_HOME` 時使用該位置；原生 Windows 為 `%APPDATA%\sinan\data-dir`）。建議順序依次為 `--data-dir`、環境變數 `SINAN_DATA`、上次選擇、平台預設。原生 Linux 或首次啟動時沒有掛載 D 槽的 WSL，會建議 `~/.local/share/sinan`。若已記住的 Windows 磁碟暫時沒有掛載，終端機會提示你掛載或改選目錄。

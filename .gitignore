@@ -11,3 +11,7 @@ account.json
 registration.json
 host.json
 SinanData/
+
+# PyInstaller output
+build/
+dist/

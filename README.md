@@ -22,6 +22,10 @@ The server runs on your own computer. You can import notes from any AI that prod
 
 Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) (tick **Add python.exe to PATH**), then double-click `start.bat` in the extracted folder. It works like `start.sh`: confirm the data directory (default `D:\SinanData`, or `%USERPROFILE%\SinanData` when there is no D: drive), wait for the first install, and the browser opens. Options are the same, for example `start.bat --data-dir "E:\Papers\Sinan" --yes`. WSL 2 remains supported.
 
+### Windows package (no Python needed)
+
+Download `sinan-windows-x64.zip` from the [Releases](https://github.com/polite629/sinan-papers/releases) page, extract it, and double-click `Sinan.exe` in the `Sinan` folder. A console window asks for the data directory as above; keep it open while you work. The program is not code-signed, so Windows SmartScreen may show **Windows protected your PC**: choose **More info → Run anyway**, or use `start.bat` with Python instead. To build the package yourself: `pip install -r requirements.txt pyinstaller`, then `pyinstaller sinan.spec`; the result is `dist/Sinan/`.
+
 ### Which directory will it use next time?
 
 The launcher remembers the confirmed path in `~/.config/sinan/data-dir` (or under `$XDG_CONFIG_HOME`; on native Windows, `%APPDATA%\sinan\data-dir`). Suggestions follow this order: `--data-dir`, `SINAN_DATA`, saved choice, then the platform default. Native Linux and WSL without a mounted D: suggest `~/.local/share/sinan` on a fresh install. A saved or explicitly supplied Windows drive must be mounted before use. You can choose a different directory in the terminal.
