@@ -551,7 +551,7 @@ class LocalServer(uvicorn.Server):
         await super().startup(sockets=sockets)
         if not self.started:
             return
-        print(f"Sinan · 論文司南 is ready at {ai.ORIGIN}", flush=True)
+        print(f"Sinan is ready at {ai.ORIGIN}", flush=True)
         if not self.open_browser:
             return
         # Windows and macOS have a default browser; WSL hands the URL to the Windows browser.

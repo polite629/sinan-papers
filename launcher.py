@@ -63,10 +63,10 @@ def default_directory(override):
             return saved, "last confirmed directory"
     if WINDOWS:
         if WINDOWS_D_LIBRARY.parent.is_dir():
-            return str(WINDOWS_D_LIBRARY), r"Windows default · D:\SinanData"
-        return str(WINDOWS_HOME_LIBRARY), r"Windows default · %USERPROFILE%\SinanData (no D: drive)"
+            return str(WINDOWS_D_LIBRARY), r"Windows default: D:\SinanData"
+        return str(WINDOWS_HOME_LIBRARY), r"Windows default: %USERPROFILE%\SinanData, no D: drive"
     if on_wsl() and D_LIBRARY.parent.is_mount():
-        return str(D_LIBRARY), r"WSL default · D:\SinanData"
+        return str(D_LIBRARY), r"WSL default: D:\SinanData"
     reason = "D: is not mounted; Linux directory suggested" if on_wsl() else "default"
     return str(LEGACY), reason
 
@@ -105,7 +105,8 @@ def remember(path):
 
 def choose(override, unattended):
     value, reason = default_directory(override)
-    print(f"Sinan · 論文司南 | Data directory ({reason})", flush=True)
+    # Terminal output stays ASCII so that any Windows console code page can show it.
+    print(f"Sinan | Data directory ({reason})", flush=True)
     if (LEGACY / "papers.sqlite3").is_file() and str(LEGACY) != value:
         print(f"Previous library found at {LEGACY}. Enter that path to keep using it.")
     if not unattended and not sys.stdin.isatty():

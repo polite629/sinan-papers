@@ -75,13 +75,14 @@ class LauncherTests(unittest.TestCase):
 
 class OutputTests(unittest.TestCase):
     def test_redirected_output_survives_a_narrow_encoding(self):
+        # A data directory may have a Chinese name even though Sinan's own messages are ASCII.
         raw = io.BytesIO()
-        narrow = io.TextIOWrapper(raw, encoding="cp1252")  # like a redirected stream on Windows
+        narrow = io.TextIOWrapper(raw, encoding="cp1252", newline="\n")  # like a redirected stream on Windows
         with patch.object(launcher.sys, "stdout", narrow), patch.object(launcher.sys, "stderr", None):
             launcher.safe_output()
-            print("Sinan · 論文司南", file=launcher.sys.stdout)
+            print(r"D:\研究資料\Sinan", file=launcher.sys.stdout)
             launcher.sys.stdout.flush()
-        self.assertEqual(raw.getvalue().decode("utf-8"), "Sinan · 論文司南\n")
+        self.assertEqual(raw.getvalue().decode("utf-8"), "D:\\研究資料\\Sinan\n")
 
 
 class WindowsLauncherTests(unittest.TestCase):
@@ -97,7 +98,11 @@ class WindowsLauncherTests(unittest.TestCase):
                            ("LEGACY", self.root / "Local/sinan"), ("WINDOWS_D_LIBRARY", self.d_drive / "SinanData"),
                            ("WINDOWS_HOME_LIBRARY", self.root / "home/SinanData"), ("on_wsl", lambda: False)):
             self.stack.enter_context(patch.object(launcher, key, value))
-        self.stack.enter_context(redirect_stdout(io.StringIO()))
+        self.output = self.stack.enter_context(redirect_stdout(io.StringIO()))
+
+    def test_messages_are_ascii(self):
+        launcher.choose(str(self.root / "lib"), True)
+        self.assertTrue(self.output.getvalue().isascii(), self.output.getvalue())
 
     def test_default_prefers_d_drive_then_profile(self):
         self.assertEqual(launcher.default_directory(None)[0], str(self.root / "home/SinanData"))
