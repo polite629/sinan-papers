@@ -20,13 +20,102 @@ function legacyMarkdown(notes) {
   return Object.entries(sections).filter(([key])=>notes[key]).map(([key,title])=>'## '+title+'\n\n'+notes[key]).join('\n\n');
 }
 
+// Math is lifted out before Markdown parsing so that `_`, `*`, `\` and `|` inside
+// formulas are not read as emphasis, escapes or table cells. Each formula becomes a
+// private-use placeholder that survives marked and DOMPurify, and is rendered by KaTeX
+// afterwards. Fenced code and inline code spans are left untouched.
+const MATH_TOKEN=/\uE000(\d+)\uE001/g;
+function extractMath(source){
+  const math=[], out=[];
+  let fence=null, chunk=[];
+  const flush=()=>{if(chunk.length){out.push(extractInlineMath(chunk.join('\n'),math));chunk=[];}};
+  for(const line of source.split('\n')){
+    const m=/^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if(fence){
+      out.push(line);
+      if(m&&m[1][0]===fence[0]&&m[1].length>=fence.length&&!line.slice(m[0].length).trim())fence=null;
+    }else if(m&&!(m[1][0]==='`'&&line.slice(m[0].length).includes('`'))){
+      flush();out.push(line);fence=m[1];
+    }else chunk.push(line);
+  }
+  flush();
+  return {text:out.join('\n'),math};
+}
+function extractInlineMath(s,math){
+  let out='', i=0;
+  const keep=(tex,display,raw)=>{math.push({tex,display,raw});return '\uE000'+(math.length-1)+'\uE001';};
+  const blankLine=/\n[ \t]*\n/, blankNext=/[ \t]*(?:\n|$)/y;
+  while(i<s.length){
+    const c=s[i];
+    if(c==='\\'){
+      const n=s[i+1], lineStart=!out.slice(out.lastIndexOf('\n')+1).trim();
+      if(n==='('||(n==='['&&lineStart)){
+        const close=s.indexOf(n==='('?'\\)':'\\]',i+2), body=close<0?'':s.slice(i+2,close);
+        if(close>=0&&body.trim()&&(n==='['||!blankLine.test(body))){out+=keep(body,n==='[',s.slice(i,close+2));i=close+2;continue;}
+      }
+      out+=s.slice(i,i+2);i+=2;continue;
+    }
+    if(c==='`'){
+      let n=1;while(s[i+n]==='`')n++;
+      const run='`'.repeat(n);let j=s.indexOf(run,i+n);
+      while(j>=0&&s[j+n]==='`'){let k=j;while(s[k]==='`')k++;j=s.indexOf(run,k);}
+      if(j<0){out+=run;i+=n;continue;}
+      out+=s.slice(i,j+n);i=j+n;continue;
+    }
+    if(c==='$'){
+      if(s[i+1]==='$'){
+        const close=s.indexOf('$$',i+2), body=close<0?'':s.slice(i+2,close);
+        if(close>=0&&body.trim()){out+=keep(body,true,s.slice(i,close+2));i=close+2;continue;}
+        out+='$$';i+=2;continue;
+      }
+      if(s[i+1]&&!/\s/.test(s[i+1])){
+        let j=i+1, close=-1;
+        while(j<s.length){
+          if(s[j]==='\\'){j+=2;continue;}
+          if(s[j]==='\n'){blankNext.lastIndex=j+1;if(blankNext.test(s))break;}
+          if(s[j]==='$'){if(!/\s/.test(s[j-1])&&!/\d/.test(s[j+1]||''))close=j;break;}
+          j++;
+        }
+        if(close>0){out+=keep(s.slice(i+1,close),false,s.slice(i,close+1));i=close+1;continue;}
+      }
+    }
+    out+=c;i++;
+  }
+  return out;
+}
+function mathElement(item){
+  const el=document.createElement('span');
+  el.className=item.display?'math math-display':'math';
+  try{
+    katex.render(item.tex,el,{displayMode:item.display,throwOnError:false,strict:'ignore',trust:false,output:'htmlAndMathml'});
+  }catch{el.textContent=item.raw;el.classList.add('math-error');}
+  return el;
+}
+function renderMath(fragment,math){
+  if(!math.length)return;
+  const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT), nodes=[];
+  while(walker.nextNode())if(walker.currentNode.data.includes('\uE000'))nodes.push(walker.currentNode);
+  for(const node of nodes){
+    if(node.parentElement?.closest('code,pre')||!window.katex){
+      node.data=node.data.replace(MATH_TOKEN,(m,n)=>math[n]?.raw??m);continue;
+    }
+    const parts=document.createDocumentFragment();let last=0;
+    for(const m of node.data.matchAll(MATH_TOKEN)){
+      parts.append(node.data.slice(last,m.index));last=m.index+m[0].length;
+      parts.append(math[m[1]]?mathElement(math[m[1]]):m[0]);
+    }
+    parts.append(node.data.slice(last));node.replaceWith(parts);
+  }
+}
+
 function drawMarkdown(container, paper) {
   const source = paper.notes.markdown || legacyMarkdown(paper.notes);
   if (!source) { container.textContent=t('mdEmpty'); return; }
   const renderer = new marked.Renderer();
   renderer.html = token => esc(token.text);
   renderer.image = token => esc(token.text || t('image'));
-  const parsed = marked.parse(source,{renderer, gfm:true});
+  const {text, math} = extractMath(source);
+  const parsed = marked.parse(text,{renderer, gfm:true});
   const fragment = DOMPurify.sanitize(parsed,{RETURN_DOM_FRAGMENT:true,
     ALLOWED_TAGS:['h1','h2','h3','h4','h5','h6','p','blockquote','ul','ol','li','strong','em','del','br','hr','pre','code','table','thead','tbody','tr','th','td','a','input'],
     ALLOWED_ATTR:['class','href','type','checked','disabled','start','align']});
@@ -34,10 +123,11 @@ function drawMarkdown(container, paper) {
     if(!/^(?:https?:\/\/|#)/i.test(a.getAttribute('href')||'')){a.removeAttribute('href');continue;}
     a.target='_blank';a.rel='noopener noreferrer';
   }
+  renderMath(fragment,math);
   const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT), nodes=[];
   while(walker.nextNode())nodes.push(walker.currentNode);
   for(const node of nodes){
-    if(node.parentElement?.closest('code,pre,a'))continue;
+    if(node.parentElement?.closest('code,pre,a,.math'))continue;
     const pattern=/\[\[fig:([a-z0-9][a-z0-9._-]{0,31})\]\]|\[p\.\s*(\d+)\]/gi;
     let m,last=0; const parts=document.createDocumentFragment();
     while((m=pattern.exec(node.data))){
@@ -51,7 +141,7 @@ function drawMarkdown(container, paper) {
   for(const child of Array.from(fragment.childNodes)){
     if(child.nodeName==='H2'){
       const detail=document.createElement('details'), summary=document.createElement('summary');
-      detail.className='section';detail.open=count++<2;summary.textContent=child.textContent;
+      detail.className='section';detail.open=count++<2;summary.append(...child.childNodes);
       body=document.createElement('div');detail.append(summary,body);container.append(detail);
     } else {body.append(child);}
   }

@@ -38,7 +38,7 @@ bash start.sh --data-dir '/mnt/d/Research Papers/Sinan' --yes --no-browser
 
 1. **匯入 PDF。** 點「匯入論文」，選取原始 PDF 並指定研究主題。網站在本機儲存 PDF，逐頁擷取文字。單純匯入不消耗模型額度。
 2. **選擇筆記來源。** 若使用自己的 AI，點左下角「論文分析 Prompt」，將 Prompt 和論文一起交給 AI，再於匯入視窗貼上 Markdown 或選取 UTF-8 的 `.md` 檔。既有論文可從「分層閱讀 → 匯入或編輯 Markdown」更新。若要網站產生筆記，點「Continue with ChatGPT」並授權使用方案額度，再點「產生分層筆記」。重新產生會替換原有分析正文。固定 Prompt 也可以獨立開啟。[論文分析 Prompt](static/Sinan_Prompt.md)
-3. **按需要深入閱讀。** `## 一句話重點` 的第一段文字會成為圖譜上該篇論文的說明。Markdown 二級標題成為可展開的區段，可保留清單、表格、程式碼及 Mermaid 圖。像 `[p.3]` 的標記可跳到 PDF 實體第 3 頁，第一頁從 1 開始。全文對照可選擇翻譯一頁或續譯剩餘文字頁。
+3. **按需要深入閱讀。** `## 一句話重點` 的第一段文字會成為圖譜上該篇論文的說明。Markdown 二級標題成為可展開的區段，可保留清單、表格、程式碼、Mermaid 圖及 LaTeX 數學式（行內 `$...$` 或 `\(...\)`，獨立 `$$...$$` 或 `\[...\]`）。像 `[p.3]` 的標記可跳到 PDF 實體第 3 頁，第一頁從 1 開始。全文對照可選擇翻譯一頁或續譯剩餘文字頁。
 4. **把架構圖放回講解旁。** 在筆記中單獨寫 `[[fig:2]]`，點「框選 PDF 原圖 2」，核對候選頁或手動換頁。拖曳選取架構圖與圖說並儲存，同一篇論文的相同圖號即可重複使用。點已存的原圖可回到 PDF 頁面。AI 額外繪製的教學流程圖則使用 Mermaid 程式碼區塊。
 5. **比較研究方法。** 進入同一個主題後，可手動建立有方向的連線並寫下原因，或在研究對話選擇目前論文／目前圖譜（最多 12 篇），問「各篇使用哪些 workload 和 baseline？」先查核回答引用的頁面，再套用 AI 的筆記或關係提案。例如 B 採用 A 當 baseline，連線起點是 B、終點是 A。
 6. **查看任務結果。** 翻譯期間保留網站分頁。分析時可以切換到別篇論文。成功或失敗都會顯示含論文名稱的通知，右上角「任務通知」可查看同一瀏覽器最近 25 則紀錄。
@@ -82,4 +82,4 @@ AI 分析目前使用 PDF 文字層。掃描文件需要先 OCR；雙欄文章�
 
 ## 授權
 
-Sinan 自有程式及文件採用 [BSD 3-Clause License](LICENSE)。隨附的前端套件保留各自的授權文件：[Marked](static/vendor/marked-LICENSE.md)、[Mermaid](static/vendor/mermaid-LICENSE)、[DOMPurify](static/vendor/dompurify-LICENSE)。匯入的論文與使用者筆記不適用專案的軟體授權。
+Sinan 自有程式及文件採用 [BSD 3-Clause License](LICENSE)。隨附的前端套件保留各自的授權文件：[Marked](static/vendor/marked-LICENSE.md)、[Mermaid](static/vendor/mermaid-LICENSE)、[DOMPurify](static/vendor/dompurify-LICENSE)、[KaTeX](static/vendor/katex-LICENSE)。匯入的論文與使用者筆記不適用專案的軟體授權。
